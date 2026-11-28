@@ -1,5 +1,6 @@
-import { BURST, OFFLINE } from './config.js';
-import { steadyProduction } from './economy.js';
+import { OFFLINE } from './config.js';
+import { clickValue, steadyProduction } from './economy.js';
+import { perks } from './perks.js';
 import { earn } from './commands.js';
 import { nextBurstDelay } from './state.js';
 
@@ -25,11 +26,15 @@ function advanceBuffs(s, dt) {
 /**
  * Продвигает игру на dt секунд активной игры.
  * @param {() => number} rng
+ * @param {{holdBurst?: boolean}} [options] не готовить всплеск, пока игрок его не увидит
  */
-export function tick(s, dt, rng) {
+export function tick(s, dt, rng, { holdBurst = false } = {}) {
   const events = { burstSpawned: false, burstExpired: false };
   if (!(dt > 0)) return events;
+  const bonus = perks(s);
   earn(s, incomeOver(s, dt));
+  // Авторазметчик кликает без временных бонусов и не идёт в статистику кликов.
+  if (bonus.autoClicks) earn(s, bonus.autoClicks * clickValue({ ...s, buffs: [] }) * dt);
   advanceBuffs(s, dt);
   s.stats.playTime += dt;
 
@@ -37,14 +42,14 @@ export function tick(s, dt, rng) {
     s.burst.remaining -= dt;
     if (s.burst.remaining <= 0) {
       s.burst = null;
-      s.nextBurstIn = nextBurstDelay(rng);
+      s.nextBurstIn = nextBurstDelay(rng) * bonus.burstDelay;
       events.burstExpired = true;
     }
-  } else {
+  } else if (!holdBurst) {
     s.nextBurstIn -= dt;
     if (s.nextBurstIn <= 0) {
-      s.burst = { remaining: BURST.lifetime, x: rng(), y: rng() };
-      s.nextBurstIn = nextBurstDelay(rng);
+      s.burst = { remaining: bonus.burstLifetime, x: rng(), y: rng() };
+      s.nextBurstIn = nextBurstDelay(rng) * bonus.burstDelay;
       events.burstSpawned = true;
     }
   }
@@ -59,9 +64,10 @@ export function applyOffline(s, seconds) {
   if (!(seconds >= OFFLINE.minSeconds)) return null;
   s.buffs = [];
   s.burst = null;
-  const counted = Math.min(seconds, OFFLINE.maxSeconds);
-  const gained = steadyProduction(s) * counted * OFFLINE.rate;
+  const { offlineMax, offlineRate } = perks(s);
+  const counted = Math.min(seconds, offlineMax);
+  const gained = steadyProduction(s) * counted * offlineRate;
   if (gained <= 0) return null;
   earn(s, gained);
-  return { seconds, gained };
+  return { seconds, gained, counted, rate: offlineRate };
 }

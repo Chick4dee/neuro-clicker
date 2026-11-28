@@ -6,8 +6,7 @@ import { fileURLToPath } from 'node:url';
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
 const FONTS = [
-  { family: 'Golos Text', pkg: 'golos-text', weights: [400, 600] },
-  { family: 'Unbounded', pkg: 'unbounded', weights: [500, 700] },
+  { family: 'Golos Text', pkg: 'golos-text', weights: [400, 600, 800] },
 ];
 const SUBSETS = {
   cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',

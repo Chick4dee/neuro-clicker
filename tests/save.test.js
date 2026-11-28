@@ -63,7 +63,7 @@ test('неизвестные идентификаторы отбрасывают
 
 test('сохранение новой версии не принимается', () => {
   const raw = JSON.parse(serialize(sample(), 1));
-  raw.version = 2;
+  raw.version = 3;
   const result = deserialize(JSON.stringify(raw));
   assert.equal(result.ok, false);
   assert.equal(result.newer, true);

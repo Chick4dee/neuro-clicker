@@ -1,4 +1,5 @@
-import { ACHIEVEMENTS, EPOCHS, OFFLINE, WEIGHT_BONUS } from '../core/config.js';
+import { ACHIEVEMENTS, EPOCHS, SKILLS, SKILL_BRANCHES, SKILL_BY_ID, WEIGHT_BONUS } from '../core/config.js';
+import { freeWeights, skillBlock } from '../core/perks.js';
 import { achievementProgress } from '../core/achievements.js';
 import { prestigeGain } from '../core/economy.js';
 import { formatDuration, formatNumber, formatWeights } from '../core/format.js';
@@ -56,11 +57,10 @@ export function showBlocking(title, text, label, onclick) {
   setTimeout(() => open(title, () => [h('p', {}, text), actions(button(label, onclick, 'solid'))], { locked: true }));
 }
 
-export function showOffline({ seconds, gained }) {
-  const capped = seconds > OFFLINE.maxSeconds
-    ? ` Засчитаны только первые ${formatDuration(OFFLINE.maxSeconds)}.` : '';
+export function showOffline({ seconds, gained, counted, rate }) {
+  const capped = seconds > counted ? ` Засчитаны только первые ${formatDuration(counted)}.` : '';
   showMessage('Пока вас не было',
-    `Прошло ${formatDuration(seconds)}. Источники собрали ${formatNumber(gained)} данных на половинной скорости.${capped}`,
+    `Прошло ${formatDuration(seconds)}. Источники собрали ${formatNumber(gained)} данных на ${Math.round(rate * 100)} % скорости.${capped}`,
     'Забрать');
 }
 
@@ -96,12 +96,43 @@ export function confirmPrestige(s, onConfirm) {
   open('Переобучить с нуля?', () => {
     const gain = prestigeGain(s);
     return [
-      h('p', {}, 'Данные, источники, улучшения и модель сбросятся. Достижения и статистика останутся.'),
+      h('p', {}, 'Данные, источники, улучшения, модель и специализация сбросятся. Веса, умения, достижения и статистика останутся.'),
       h('p', {}, `Вы получите ${formatWeights(gain)}. Весь доход вырастет навсегда: каждый вес даёт +5 %. Всего станет ${formatNumber(s.weights + gain)}.`),
       actions(
         button('Отмена', close),
         button('Переобучить', () => { close(); onConfirm(); }, 'solid')),
     ];
+  });
+}
+
+export function showSkills(getState, onBuy) {
+  open('Умения', () => {
+    const box = h('div', {});
+    const render = (focusId) => {
+      const s = getState();
+      box.replaceChildren(
+        h('p', {}, s.weights
+          ? `Свободно ${formatWeights(freeWeights(s))} из ${formatNumber(s.weights)}. Потраченные веса продолжают давать доход.`
+          : 'Веса появляются после переобучения с нуля. Потраченные веса продолжают давать доход.'),
+        ...SKILL_BRANCHES.map((branch) => h('div', { class: 'section' },
+          h('h3', {}, branch.name),
+          h('ol', { class: 'branch' }, ...SKILLS.filter((x) => x.branch === branch.id).map((x) => {
+            const block = skillBlock(s, x.id);
+            const state = {
+              owned: 'Изучено',
+              requires: `Сначала «${SKILL_BY_ID.get(x.requires)?.name}»`,
+              cost: `Нужно ${formatWeights(x.cost)}`,
+            }[block] ?? `Изучить за ${formatWeights(x.cost)}`;
+            return h('li', { class: block ?? 'ready' },
+              h('button', {
+                type: 'button', 'data-skill': x.id, 'aria-disabled': block ? 'true' : 'false',
+                onclick: () => { if (onBuy(x.id)) render(x.id); },
+              }, h('strong', {}, x.name), h('span', {}, x.effect), h('small', {}, state)));
+          })))));
+      if (focusId) box.querySelector(`[data-skill="${focusId}"]`).focus();
+    };
+    render();
+    return [box, actions(button('Закрыть', close, 'solid'))];
   });
 }
 

@@ -9,6 +9,9 @@ const READERS = {
   prestiges: (s) => s.stats.prestiges,
   bursts: (s) => s.stats.bursts,
   upgrades: (s) => s.upgrades.length,
+  quality: (s) => s.quality,
+  specialized: (s) => (s.spec ? 1 : 0),
+  skills: (s) => s.skills.length,
 };
 
 export const achievementProgress = (s, a) => Math.min(1, READERS[a.stat](s) / a.value);

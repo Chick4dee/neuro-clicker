@@ -23,6 +23,67 @@ export const BURST = {
   ],
 };
 
+/** Бонус дохода за идеально обученную модель. */
+export const QUALITY_BONUS = 0.5;
+
+export const TRAINING = {
+  maxSeconds: 30,
+  /** За столько секунд при идеальной скорости достигается progress = 1. */
+  idealSeconds: 13,
+  bestMin: 0.75,
+  bestMax: 1.15,
+  startRate: 0.35,
+  idealStart: 0.75,
+  idealEnd: 0.25,
+  /** Насколько проверочная ошибка может упасть и как быстро растёт после минимума. */
+  gain: 0.85,
+  overfit: 2,
+  divergeAt: 0.15,
+};
+
+/** С какой по счёту эпохи (с нуля) можно выбрать специализацию. */
+export const SPEC_EPOCH = 2;
+
+export const SPECIALIZATIONS = [
+  { id: 'vision', name: 'Зрение', effect: 'Сила клика ×3', note: 'Для тех, кто играет активно.',
+    perk: { clickMult: 3 } },
+  { id: 'language', name: 'Язык', effect: 'Доход источников ×1,35', note: 'Для тех, кто заходит изредка.',
+    perk: { productionMult: 1.35 } },
+  { id: 'games', name: 'Игры', effect: 'Всплески вдвое чаще и в 1,5 раза щедрее',
+    note: 'Для тех, кто ловит момент.', perk: { burstDelay: 0.5, burstReward: 1.5 } },
+];
+
+export const SKILL_BRANCHES = [
+  { id: 'start', name: 'Старт забега' },
+  { id: 'burst', name: 'Всплески' },
+  { id: 'away', name: 'Пока вас нет' },
+  { id: 'auto', name: 'Автоматизация' },
+];
+
+const skill = (id, branch, name, cost, effect, perk, requires = null) =>
+  ({ id, branch, name, cost, effect, perk, requires });
+
+export const SKILLS = [
+  skill('kit-1', 'start', 'Стартовый набор', 10, 'Новый забег начинается с 10 стажёрами',
+    { starters: { intern: 10 } }),
+  skill('kit-2', 'start', 'Большой набор', 40, 'И ещё с 10 парсерами',
+    { starters: { parser: 10 } }, 'kit-1'),
+  skill('burst-1', 'burst', 'Чуткий детектор', 15, 'Всплески появляются на 25 % чаще',
+    { burstDelay: 0.8 }),
+  skill('burst-2', 'burst', 'Медленный всплеск', 50, 'Всплеск ждёт 20 секунд вместо 12',
+    { burstLifetime: 20 }, 'burst-1'),
+  skill('away-1', 'away', 'Долгий кэш', 10, 'Доход без вас копится до 16 часов',
+    { offlineMax: 16 * 3600 }),
+  skill('away-2', 'away', 'Ночная смена', 40, 'Без вас идёт 75 % дохода вместо 50 %',
+    { offlineRate: 0.75 }, 'away-1'),
+  skill('auto-1', 'auto', 'Авторазметчик', 20, 'Сам кликает 1 раз в секунду',
+    { autoClicks: 1 }),
+  skill('auto-2', 'auto', 'Конвейер разметки', 80, 'Сам кликает 4 раза в секунду',
+    { autoClicks: 4 }, 'auto-1'),
+  skill('auto-3', 'auto', 'Перенос обучения', 150, 'Новые модели дешевле на 15 %',
+    { trainDiscount: 0.15 }, 'auto-2'),
+];
+
 export const EPOCHS = [
   { id: 'perceptron', name: 'Перцептрон', cost: 0, mult: 1,
     layers: [2, 1], note: 'Один нейрон. Умеет проводить прямую и очень этим гордится.' },
@@ -34,11 +95,11 @@ export const EPOCHS = [
     layers: [4, 6, 6, 4], note: 'Помнит начало предложения. К концу уже не очень.' },
   { id: 'transformer', name: 'Трансформер', cost: 250e6, mult: 3,
     layers: [5, 7, 7, 7, 4], note: 'Внимание — это всё, что ей нужно. И ещё электричество.' },
-  { id: 'llm', name: 'Большая языковая модель', cost: 15e9, mult: 4,
+  { id: 'llm', name: 'Большая языковая модель', cost: 100e9, mult: 4,
     layers: [6, 8, 9, 9, 8, 5], note: 'Уверенно отвечает на любой вопрос. Иногда даже верно.' },
-  { id: 'multimodal', name: 'Мультимодальная модель', cost: 1e12, mult: 5.5,
+  { id: 'multimodal', name: 'Мультимодальная модель', cost: 20e12, mult: 5.5,
     layers: [7, 9, 10, 10, 10, 8, 5], note: 'Видит, слышит и всё равно переспрашивает.' },
-  { id: 'agi', name: 'AGI', cost: 80e12, mult: 8,
+  { id: 'agi', name: 'AGI', cost: 6e15, mult: 8,
     layers: [8, 10, 11, 12, 11, 10, 8, 1], note: 'Разобралась во всём. Просит выходной.' },
 ];
 
@@ -129,9 +190,15 @@ export const ACHIEVEMENTS = [
   achievement('burst-10', 'Охотник за всплесками', 'Поймайте 10 всплесков', 'bursts', 10),
   achievement('upgrade-10', 'Тюнинг', '10 улучшений за забег', 'upgrades', 10),
   achievement('upgrade-25', 'Гиперпараметры подобраны', '25 улучшений за забег', 'upgrades', 25),
+  achievement('quality-90', 'Ранняя остановка', 'Обучите модель с качеством от 90 %', 'quality', 0.9),
+  achievement('spec-1', 'Узкий специалист', 'Выберите специализацию', 'specialized', 1),
+  achievement('skill-1', 'Первое умение', 'Купите умение за веса', 'skills', 1),
+  achievement('skill-5', 'Опытная модель', 'Купите 5 умений', 'skills', 5),
 ];
 
 export const byId = (list) => new Map(list.map((item) => [item.id, item]));
 export const GENERATOR_BY_ID = byId(GENERATORS);
 export const UPGRADE_BY_ID = byId(UPGRADES);
 export const ACHIEVEMENT_BY_ID = byId(ACHIEVEMENTS);
+export const SKILL_BY_ID = byId(SKILLS);
+export const SPECIALIZATION_BY_ID = byId(SPECIALIZATIONS);

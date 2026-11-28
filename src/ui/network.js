@@ -1,7 +1,10 @@
-// Живая схема сети: узлы, связи и бегущие по ним импульсы.
+// Ламповая панель сети: узлы-лампы, провода и бегущие по ним сигналы.
 import { EPOCHS } from '../core/config.js';
 
 const MAX_PULSES = 120;
+const LAMP = '#ffab1f';
+const WIRE = '#9aa092';
+const SOCKET = '#2b2e27';
 
 export function createNetwork(canvas) {
   const ctx = canvas.getContext('2d');
@@ -18,10 +21,10 @@ export function createNetwork(canvas) {
     const spec = EPOCHS[epoch].layers;
     const biggest = Math.max(...spec);
     const padX = Math.max(26, width * 0.1);
-    const padY = 22;
+    const padY = 26;
     const stepY = Math.min(58, (height - padY * 2) / Math.max(1, biggest - 1));
     const spanX = Math.min(width - padX * 2, (spec.length - 1) * 190);
-    const radius = Math.max(3.5, Math.min(13, stepY * 0.28));
+    const radius = Math.max(3.5, Math.min(15, stepY * 0.3));
     layers = spec.map((count, i) => Array.from({ length: count }, (_, j) => ({
       x: width / 2 - spanX / 2 + (spec.length > 1 ? (spanX * i) / (spec.length - 1) : 0),
       y: height / 2 + (j - (count - 1) / 2) * stepY,
@@ -55,7 +58,8 @@ export function createNetwork(canvas) {
   function draw() {
     ctx.clearRect(0, 0, width, height);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = `rgba(255,255,255,${(layers.flat().length > 40 ? 0.11 : 0.28) * grow})`;
+    ctx.globalAlpha = (layers.flat().length > 40 ? 0.13 : 0.34) * grow;
+    ctx.strokeStyle = WIRE;
     ctx.beginPath();
     for (let i = 1; i < layers.length; i++) {
       for (const a of layers[i - 1]) {
@@ -66,6 +70,7 @@ export function createNetwork(canvas) {
       }
     }
     ctx.stroke();
+    ctx.globalAlpha = 1;
 
     for (const p of pulses) {
       const i = Math.floor(p.at);
@@ -73,8 +78,9 @@ export function createNetwork(canvas) {
       if (!b) continue;
       const t = p.at - i;
       const tail = Math.max(0, t - 0.28);
-      ctx.strokeStyle = '#ffc83d';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = LAMP;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(a.x + (b.x - a.x) * tail, a.y + (b.y - a.y) * tail);
       ctx.lineTo(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
@@ -83,24 +89,32 @@ export function createNetwork(canvas) {
 
     for (const node of layers.flat()) {
       if (node.glow > 0.02) {
-        ctx.fillStyle = `rgba(255,200,61,${node.glow * 0.3})`;
+        ctx.globalAlpha = node.glow * 0.28;
+        ctx.fillStyle = LAMP;
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.r * (1.4 + node.glow), 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = 1;
       }
-      ctx.fillStyle = node.glow > 0.35 ? '#ffc83d' : '#1e2a78';
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = node.glow > 0.35 ? LAMP : SOCKET;
+      ctx.strokeStyle = WIRE;
+      ctx.lineWidth = Math.max(1.5, node.r * 0.22);
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.r * grow, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      // Блик на стекле лампы.
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.arc(node.x - node.r * 0.32, node.y - node.r * 0.32, node.r * 0.2 * grow, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
   return {
     setEpoch(value) {
       if (value === epoch) return;
+      dirty = true;
       grow = epoch === -1 ? 1 : 0;
       epoch = value;
       layers = [];

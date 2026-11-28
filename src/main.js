@@ -1,7 +1,10 @@
 // Соединяет ядро, интерфейс и хранилище; ведёт игровой цикл.
-import { AWAY_GAP_SECONDS, EPOCHS } from './core/config.js';
+import { AWAY_GAP_SECONDS, EPOCHS, SPECIALIZATION_BY_ID } from './core/config.js';
 import { createState } from './core/state.js';
-import { buyGenerator, buyUpgrade, catchBurst, click, prestige, train } from './core/commands.js';
+import {
+  buyAllUpgrades, buyGenerator, buySkill, buyUpgrade, catchBurst, chooseSpecialization, click,
+  finishTraining, prestige, train,
+} from './core/commands.js';
 import { applyOffline, tick } from './core/tick.js';
 import { checkAchievements } from './core/achievements.js';
 import { productionPerSecond } from './core/economy.js';
@@ -11,12 +14,14 @@ import { $ } from './ui/dom.js';
 import { createNetwork } from './ui/network.js';
 import { createShop } from './ui/shop.js';
 import { createHud } from './ui/hud.js';
+import { createInfo } from './ui/info.js';
 import { createSound } from './ui/sound.js';
 import { createNews } from './ui/news.js';
+import { createTrainingView } from './ui/training.js';
 import { floatText, toast } from './ui/effects.js';
 import {
   confirmPrestige, initDialogs, showAchievements, showBlocking, showMessage, showOffline,
-  showSettings, showStats, showVictory,
+  showSettings, showSkills, showStats, showVictory,
 } from './ui/dialogs.js';
 
 const SAVE_KEY = 'neuroclicker-save';
@@ -105,12 +110,37 @@ const shop = createShop({
   getState: () => state,
   onBuyGenerator: (id, amount) => act(() => buyGenerator(state, id, amount), 'buy'),
   onBuyUpgrade: (id) => act(() => buyUpgrade(state, id), 'buy'),
+  onBuyAll: () => act(() => buyAllUpgrades(state), 'buy'),
+});
+// Кнопка цели выполняет то же действие, что и основные кнопки.
+const info = createInfo(() => state, {
+  onGoal: (goal) => {
+    if (goal.kind === 'upgrades') shop.showUpgrades();
+    else if (goal.kind === 'train') $('train').click();
+    else if (goal.kind === 'spec') $('specs').querySelector('button')?.focus();
+    else if (goal.kind === 'prestige') $('prestige').click();
+    else if (goal.kind === 'first') act(() => buyGenerator(state, goal.target, 1), 'buy');
+    else if (goal.kind === 'level') act(() => buyGenerator(state, goal.target, goal.count), 'buy');
+  },
+  onSpecialize: (id) => {
+    if (!act(() => chooseSpecialization(state, id), 'train')) return;
+    toast(`Специализация: ${SPECIALIZATION_BY_ID.get(id).name}`, SPECIALIZATION_BY_ID.get(id).effect);
+    $('train-click').focus();
+  },
+});
+const training = createTrainingView({
+  rng,
+  onFinish: (epoch, quality) => {
+    act(() => finishTraining(state, epoch, quality), 'achievement');
+    if (state.won && state.epoch === epoch) showVictory(state);
+  },
 });
 
 function render() {
   document.body.classList.toggle('still', !motion());
   network.setEpoch(state.epoch);
   hud();
+  info();
   shop.update();
 }
 
@@ -145,7 +175,7 @@ function advance() {
     const report = applyOffline(state, dt);
     if (report) showOffline(report);
   } else {
-    tick(state, dt, rng);
+    tick(state, dt, rng, { holdBurst: training.active });
   }
 }
 
@@ -169,27 +199,39 @@ $('burst').addEventListener('click', () => {
   act(() => (reward = catchBurst(state, rng)), 'burst');
   if (!reward) return;
   if (reward.kind === 'instant') toast('Всплеск пойман', `Сразу +${formatNumber(reward.amount)} данных`);
-  else toast('Всплеск пойман', `${reward.kind === 'prod' ? 'Доход' : 'Клик'} ×${reward.mult} на ${reward.duration} секунд`);
+  else {
+    const mult = formatNumber(reward.mult, { decimals: true });
+    toast('Всплеск пойман', `${reward.kind === 'prod' ? 'Доход' : 'Клик'} ×${mult} на ${reward.duration} секунд`);
+  }
 });
 
 $('train').addEventListener('click', () => {
-  if (!act(() => train(state), 'train')) return;
+  if (training.active || !act(() => train(state), 'train')) return;
+  training.start(state.epoch);
+});
+
+$('train-auto').addEventListener('click', () => {
+  if (training.active || !act(() => train(state), 'train')) return;
   if (state.won) showVictory(state);
   else toast(`Обучена модель: ${EPOCHS[state.epoch].name}`, EPOCHS[state.epoch].note);
+  $('train-click').focus();
 });
 
 $('prestige').addEventListener('click', () => {
-  if ($('prestige').getAttribute('aria-disabled') === 'true') return;
+  if (training.active || $('prestige').getAttribute('aria-disabled') === 'true') return;
   confirmPrestige(state, () => act(() => prestige(state, rng), 'train'));
 });
 
 function replaceState(next) {
+  training.cancel();
   state = next;
   last = Date.now();
   save();
   render();
 }
 
+$('open-skills').addEventListener('click', () => showSkills(() => state,
+  (id) => act(() => buySkill(state, id), 'buy')));
 $('open-achievements').addEventListener('click', () => showAchievements(state));
 $('open-stats').addEventListener('click', () => showStats(state));
 $('open-settings').addEventListener('click', () => showSettings({
@@ -217,6 +259,7 @@ $('open-settings').addEventListener('click', () => showSettings({
 function freeze() {
   if (frozen) return;
   frozen = true;
+  training.cancel();
   showBlocking('Игра открыта в другой вкладке',
     'Эта вкладка остановлена, чтобы не затереть прогресс. Закройте её или перезагрузите, чтобы продолжить здесь.',
     'Продолжить здесь', () => location.reload());

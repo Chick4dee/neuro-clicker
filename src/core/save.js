@@ -1,7 +1,9 @@
-import { ACHIEVEMENT_BY_ID, EPOCHS, GENERATORS, UPGRADE_BY_ID } from './config.js';
+import {
+  ACHIEVEMENT_BY_ID, EPOCHS, GENERATORS, SKILL_BY_ID, SPECIALIZATION_BY_ID, UPGRADE_BY_ID,
+} from './config.js';
 import { createState } from './state.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const GAME = 'neuroclicker';
 
 export function serialize(s, nowMs) {
@@ -10,6 +12,11 @@ export function serialize(s, nowMs) {
 }
 
 class BadSave extends Error {}
+
+/** Переносы между версиями: ключ — из какой версии переносим. */
+const MIGRATIONS = {
+  1: (state) => ({ ...state, quality: 0, spec: null, skills: [] }),
+};
 
 const number = (value, name) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
@@ -40,6 +47,9 @@ function restore(raw) {
   s.upgrades = knownIds(raw.upgrades, 'upgrades', UPGRADE_BY_ID);
   s.weights = integer(raw.weights, 'weights');
   s.achievements = knownIds(raw.achievements, 'achievements', ACHIEVEMENT_BY_ID);
+  s.quality = Math.min(1, number(raw.quality, 'quality'));
+  s.spec = SPECIALIZATION_BY_ID.has(raw.spec) ? raw.spec : null;
+  s.skills = knownIds(raw.skills, 'skills', SKILL_BY_ID);
   if (!Array.isArray(raw.buffs)) throw new BadSave('поле «buffs» повреждено');
   s.buffs = raw.buffs
     .filter((b) => b && (b.kind === 'prod' || b.kind === 'click'))
@@ -69,8 +79,12 @@ export function deserialize(text) {
     return { ok: false, newer: true, reason: 'сохранение сделано более новой версией игры' };
   }
   try {
-    if (parsed.version !== SAVE_VERSION) throw new BadSave('неизвестная версия');
-    const state = restore(object(parsed.state, 'state'));
+    let raw = object(parsed.state, 'state');
+    for (let version = parsed.version; version !== SAVE_VERSION; version++) {
+      if (!MIGRATIONS[version]) throw new BadSave('неизвестная версия');
+      raw = MIGRATIONS[version](raw);
+    }
+    const state = restore(raw);
     return { ok: true, state, savedAt: number(parsed.savedAt, 'savedAt') };
   } catch (error) {
     if (error instanceof BadSave) return { ok: false, reason: error.message };

@@ -1,28 +1,23 @@
 // Счётчик, бонусы, панель модели и всплеск.
-import { ACHIEVEMENTS, EPOCHS, PRESTIGE_THRESHOLD } from '../core/config.js';
-import {
-  clickValue, nextEpoch, prestigeGain, productionPerSecond, steadyProduction,
-} from '../core/economy.js';
+import { ACHIEVEMENTS, EPOCHS, PRESTIGE_THRESHOLD, QUALITY_BONUS, SKILLS } from '../core/config.js';
+import { freeWeights, skillBlock } from '../core/perks.js';
+import { clickValue, nextEpoch, prestigeGain, productionPerSecond, steadyProduction } from '../core/economy.js';
 import { formatDuration, formatNumber, formatWeights } from '../core/format.js';
 import { $, h, setAttr, setText } from './dom.js';
 
 const BUFF_NAMES = { prod: 'Доход', click: 'Клик' };
+const decimal = (value) => formatNumber(value, { decimals: true });
 
 export function createHud(getState) {
-  const ladder = $('ladder');
-  ladder.append(...EPOCHS.map((e) => h('li', { title: e.name }, '')));
-
   function updateModel(s) {
-    [...ladder.children].forEach((node, i) => {
-      node.classList.toggle('done', i < s.epoch);
-      node.classList.toggle('current', i === s.epoch);
-      setAttr(node, 'aria-label', `${EPOCHS[i].name}${i < s.epoch ? ', пройдена' : i === s.epoch ? ', текущая' : ''}`);
-    });
     setText($('epoch-name'), EPOCHS[s.epoch].name);
-    setText($('epoch-note'), EPOCHS[s.epoch].note);
+    setText($('epoch-note'), s.quality > 0
+      ? `Качество обучения ${Math.round(s.quality * 100)} %: доход +${Math.round(s.quality * QUALITY_BONUS * 100)} %. ${EPOCHS[s.epoch].note}`
+      : EPOCHS[s.epoch].note);
 
     const train = $('train');
     const next = nextEpoch(s);
+    $('train-auto').hidden = !next || s.data < next.cost;
     if (!next) {
       train.hidden = true;
     } else {
@@ -35,9 +30,9 @@ export function createHud(getState) {
       const wait = !ready && rate > 0 ? `, через ${formatDuration((next.cost - s.data) / rate)}` : '';
       const gain = String(Math.round((next.mult / EPOCHS[s.epoch].mult) * 10) / 10).replace('.', ',');
       setText($('train-sub'), ready
-        ? `${formatNumber(next.cost)} данных, весь доход ×${gain}`
-        : `${formatNumber(s.data)} из ${formatNumber(next.cost)}${wait}`);
-      $('train-fill').style.transform = `scaleX(${Math.min(1, s.data / next.cost)})`;
+        ? `Вручную за ${formatNumber(next.cost)}: доход ×${gain} и до +${QUALITY_BONUS * 100} % за точность`
+        : `${formatNumber(s.data)} из ${formatNumber(next.cost)}${wait}. Даст доход ×${gain}`);
+      $('train-fill').style.width = `${Math.min(1, s.data / next.cost) * 100}%`;
     }
 
     const prestige = $('prestige');
@@ -52,17 +47,21 @@ export function createHud(getState) {
   return function update() {
     const s = getState();
     setText($('data'), formatNumber(s.data));
-    const weights = s.weights ? ` (весов: ${formatNumber(s.weights)})` : '';
-    setText($('per-second'), `${formatNumber(productionPerSecond(s), { decimals: true })} в секунду${weights}`);
-    setText($('per-click'), `${formatNumber(clickValue(s), { decimals: true })} за клик`);
+    setText($('per-second'), decimal(productionPerSecond(s)));
+    setText($('per-click'), decimal(clickValue(s)));
+    setText($('weights'), formatNumber(s.weights));
+    const learnable = SKILLS.filter((x) => !skillBlock(s, x.id)).length;
+    $('skill-badge').hidden = !learnable;
+    setText($('skill-badge'), String(learnable));
+    setAttr($('open-skills'), 'title', `Свободных весов: ${formatNumber(freeWeights(s))}`);
     setText($('achievement-count'), `${s.achievements.length}/${ACHIEVEMENTS.length}`);
-    $('hint').hidden = s.stats.clicks >= 10;
+    setText($('tap-gain'), `+${decimal(clickValue(s))}`);
 
     const buffs = $('buffs');
     while (buffs.childElementCount > s.buffs.length) buffs.lastElementChild.remove();
     s.buffs.forEach((b, i) => {
       const node = buffs.children[i] ?? buffs.appendChild(h('li', {}));
-      setText(node, `${BUFF_NAMES[b.kind]} ×${b.mult}, ещё ${Math.ceil(b.remaining)} с`);
+      setText(node, `${BUFF_NAMES[b.kind]} ×${decimal(b.mult)}, ещё ${Math.ceil(b.remaining)} с`);
     });
 
     const burst = $('burst');

@@ -1,16 +1,18 @@
 import {
   ACHIEVEMENT_BONUS, COST_GROWTH, EPOCHS, GENERATORS, GENERATOR_BY_ID, PRESTIGE_FACTOR,
-  PRESTIGE_EXPONENT, PRESTIGE_THRESHOLD, UPGRADES, UPGRADE_BY_ID, WEIGHT_BONUS,
+  PRESTIGE_EXPONENT, PRESTIGE_THRESHOLD, QUALITY_BONUS, UPGRADES, UPGRADE_BY_ID, WEIGHT_BONUS,
 } from './config.js';
+import { perks } from './perks.js';
 
 const effects = (s, type) =>
   s.upgrades.map((id) => UPGRADE_BY_ID.get(id).effect).filter((e) => e.type === type);
 
 const product = (list) => list.reduce((acc, e) => acc * e.mult, 1);
 
-/** Множители эпохи, весов и достижений — действуют и на клик, и на источники. */
+/** Множители эпохи, качества, весов и достижений — действуют и на клик, и на источники. */
 export const baseMultiplier = (s) =>
   EPOCHS[s.epoch].mult *
+  (1 + QUALITY_BONUS * s.quality) *
   (1 + WEIGHT_BONUS * s.weights) *
   (1 + ACHIEVEMENT_BONUS * s.achievements.length);
 
@@ -21,7 +23,7 @@ export const buffMultiplier = (s, kind) =>
 export function generatorRate(s, id) {
   const own = effects(s, 'generator').filter((e) => e.target === id);
   return GENERATOR_BY_ID.get(id).rate * product(own) * product(effects(s, 'global')) *
-    baseMultiplier(s);
+    baseMultiplier(s) * perks(s).productionMult;
 }
 
 export const steadyProduction = (s) =>
@@ -32,7 +34,7 @@ export const productionPerSecond = (s) => steadyProduction(s) * buffMultiplier(s
 export function clickValue(s) {
   const flat = product(effects(s, 'click')) * baseMultiplier(s);
   const share = effects(s, 'clickShare').reduce((sum, e) => sum + e.share, 0);
-  return (flat + share * steadyProduction(s)) * buffMultiplier(s, 'click');
+  return (flat + share * steadyProduction(s)) * perks(s).clickMult * buffMultiplier(s, 'click');
 }
 
 /** Цена покупки count штук подряд. */
@@ -72,7 +74,13 @@ export function isUpgradeAvailable(s, upgrade) {
 export const availableUpgrades = (s) =>
   UPGRADES.filter((u) => isUpgradeAvailable(s, u)).sort((a, b) => a.cost - b.cost);
 
-export const nextEpoch = (s) => EPOCHS[s.epoch + 1] ?? null;
+export const epochCost = (s, index) => Math.ceil(EPOCHS[index].cost * (1 - perks(s).trainDiscount));
+
+/** Следующая модель с ценой с учётом скидки. */
+export function nextEpoch(s) {
+  const next = EPOCHS[s.epoch + 1];
+  return next ? { ...next, cost: epochCost(s, s.epoch + 1) } : null;
+}
 
 export const prestigeGain = (s) =>
   s.runEarned < PRESTIGE_THRESHOLD

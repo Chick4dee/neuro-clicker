@@ -1,7 +1,7 @@
 import { $, h } from './dom.js';
 
 const MAX_FLOATS = 40;
-const MAX_TOASTS = 4;
+const MAX_TOASTS = 2;
 
 export function floatText(text, x, y) {
   const layer = $('floats');

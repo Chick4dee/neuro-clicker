@@ -1,11 +1,14 @@
 // Бот, имитирующий активного игрока: кликает и покупает самое выгодное.
-import { EPOCHS, GENERATORS, UPGRADES } from '../src/core/config.js';
+import { EPOCHS, GENERATORS, SKILLS, UPGRADES } from '../src/core/config.js';
 import { createState } from '../src/core/state.js';
 import {
   availableUpgrades, clickValue, generatorCost, isUnlocked, nextEpoch, prestigeGain,
   steadyProduction,
 } from '../src/core/economy.js';
-import { buyGenerator, buyUpgrade, catchBurst, click, prestige, train } from '../src/core/commands.js';
+import {
+  buyGenerator, buySkill, buyUpgrade, catchBurst, chooseSpecialization, click, finishTraining,
+  prestige, train,
+} from '../src/core/commands.js';
 import { tick } from '../src/core/tick.js';
 import { checkAchievements } from '../src/core/achievements.js';
 
@@ -47,9 +50,12 @@ function bestPurchase(s, cps) {
 /**
  * @returns журнал: моменты первых событий и самая длинная пауза без покупок в первые 30 минут.
  */
-export function playBot({ hours = 12, cps = 5, seed = 7, allowPrestige = true } = {}) {
+export function playBot({
+  hours = 12, cps = 5, seed = 7, allowPrestige = true, spec = 'language', skills = true, quality = 0,
+} = {}) {
   const rng = seededRng(seed);
   const s = createState(rng);
+  const bySkillCost = [...SKILLS].sort((a, b) => a.cost - b.cost);
   const log = { firstGenerator: null, epochs: {}, firstPrestige: null, agi: null, longestGap: 0, prestiges: [] };
   let lastPurchase = 0;
   for (let t = 1; t <= hours * 3600; t++) {
@@ -57,9 +63,12 @@ export function playBot({ hours = 12, cps = 5, seed = 7, allowPrestige = true } 
     tick(s, 1, rng);
     if (s.burst) catchBurst(s, rng);
     checkAchievements(s);
+    if (spec) chooseSpecialization(s, spec);
     for (let n = 0; n < 50; n++) {
       const best = bestPurchase(s, cps);
+      const epoch = s.epoch;
       if (!best || best.cost > s.data || !best.buy()) break;
+      if (s.epoch > epoch) finishTraining(s, s.epoch, quality);
       if (log.firstPrestige === null && t <= 1800) {
         log.longestGap = Math.max(log.longestGap, t - lastPurchase);
       }
@@ -77,6 +86,9 @@ export function playBot({ hours = 12, cps = 5, seed = 7, allowPrestige = true } 
       // Переобучаемся, когда веса вырастут минимум вдвое.
       if (allowPrestige && gain >= Math.max(15, s.weights)) {
         prestige(s, rng);
+        if (skills) {
+          while (bySkillCost.some((x) => buySkill(s, x.id)));
+        }
         log.prestiges.push({ t, weights: s.weights });
         lastPurchase = t;
       }

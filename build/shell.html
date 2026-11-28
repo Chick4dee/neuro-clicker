@@ -3,74 +3,115 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171915">
   <title>От перцептрона до AGI</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231e2a78'/><path d='M8 9L24 16L8 23' stroke='white' stroke-width='2' fill='none'/><g fill='%23ffc83d'><circle cx='8' cy='9' r='4'/><circle cx='8' cy='23' r='4'/><circle cx='24' cy='16' r='5'/></g></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23171915'/><path d='M8 9L24 16L8 23' stroke='%238b9084' stroke-width='2' fill='none'/><g fill='%23ffab1f'><circle cx='8' cy='9' r='4'/><circle cx='8' cy='23' r='4'/><circle cx='24' cy='16' r='5'/></g></svg>">
   <style>/*STYLES*/</style>
 </head>
 <body>
   <noscript>Игре нужен JavaScript.</noscript>
+  <header class="top">
+    <h1>От перцептрона до AGI</h1>
+    <nav class="menu" aria-label="Меню">
+      <button type="button" id="open-skills">Умения <span id="skill-badge" class="badge" hidden></span></button>
+      <button type="button" id="open-achievements">Достижения <span id="achievement-count"></span></button>
+      <button type="button" id="open-stats">Статистика</button>
+      <button type="button" id="open-settings">Настройки</button>
+    </nav>
+  </header>
+
   <main class="game">
     <section class="stage" aria-label="Ваша модель">
-      <header class="top">
-        <h1>От перцептрона до AGI</h1>
-        <nav class="menu" aria-label="Меню">
-          <button type="button" id="open-achievements">Достижения <span id="achievement-count"></span></button>
-          <button type="button" id="open-stats">Статистика</button>
-          <button type="button" id="open-settings">Настройки</button>
-        </nav>
-      </header>
-
-      <div class="score">
-        <p class="data"><span id="data">0</span> <span class="unit">данных</span></p>
-        <p class="rates"><span id="per-second"></span><span id="per-click"></span></p>
-        <ul id="buffs" class="buffs" aria-live="polite"></ul>
-      </div>
+      <div class="board">
+      <dl class="score">
+        <div class="main"><dt>Данные</dt><dd id="data">0</dd></div>
+        <div><dt>В секунду</dt><dd id="per-second">0</dd></div>
+        <div><dt>За клик</dt><dd id="per-click">1</dd></div>
+        <div><dt>Веса</dt><dd id="weights">0</dd></div>
+      </dl>
 
       <div class="arena" id="arena">
+        <ul id="buffs" class="buffs" aria-live="polite"></ul>
         <canvas id="network" aria-hidden="true"></canvas>
         <button type="button" id="train-click" class="tap" aria-label="Разметить данные (клик по сети)"></button>
         <div id="floats" class="floats" aria-hidden="true"></div>
         <button type="button" id="burst" class="burst" hidden>
           <span>Всплеск!</span><small id="burst-time"></small>
         </button>
-        <p id="hint" class="hint">Кликайте по сети, чтобы размечать данные</p>
+        <p class="tap-hint" aria-hidden="true">Нажимайте на лампы: <b id="tap-gain">+1</b> за клик</p>
       </div>
 
-      <div class="model">
-        <ol id="ladder" class="ladder" aria-label="Эпохи моделей"></ol>
-        <div class="model-row">
-          <div>
-            <h2 id="epoch-name"></h2>
-            <p id="epoch-note"></p>
-          </div>
-          <div class="model-actions">
-            <button type="button" id="train" class="primary">
-              <span class="fill" id="train-fill"></span>
-              <span class="label" id="train-label"></span>
-              <small id="train-sub"></small>
-            </button>
-            <button type="button" id="prestige" class="secondary" hidden></button>
-          </div>
-        </div>
+      <div id="training" class="training" role="group" aria-labelledby="training-title" hidden>
+        <div class="training-head"><h2 id="training-title"></h2><span id="training-time"></span></div>
+        <canvas id="training-chart" role="img" aria-label="График ошибки модели во время обучения"></canvas>
+        <p class="legend"><span class="key-validation">Ошибка на проверке</span><span class="key-train">Ошибка на обучении</span></p>
+        <p id="training-advice" class="advice" aria-live="polite"></p>
+        <label class="rate">Скорость обучения <b id="training-rate-value"></b>
+          <input type="range" id="training-rate" min="0" max="100" step="1">
+        </label>
+        <p class="rule">Остановите, когда жёлтая кривая окажется в самой низкой точке и начнёт расти.</p>
+        <p id="training-score" class="score-line"></p>
+        <button type="button" id="training-stop" class="stop"></button>
+      </div>
+      </div>
+
+      <div class="plate">
+        <h2 id="epoch-name"></h2>
+        <p id="epoch-note"></p>
+      </div>
+
+      <div class="model-actions">
+        <button type="button" id="train" class="train">
+          <span class="fill" id="train-fill"></span>
+          <span class="label" id="train-label"></span>
+          <small id="train-sub"></small>
+        </button>
+        <button type="button" id="train-auto" class="prestige" hidden>Автообучение: сразу, но без бонуса</button>
+        <button type="button" id="prestige" class="prestige" hidden></button>
       </div>
 
       <p class="news" id="news"></p>
     </section>
 
+    <aside class="info-column" aria-label="Прогресс">
+      <section class="panel goal">
+        <h2 id="goal-title"></h2>
+        <p id="goal-text"></p>
+        <span class="bar"><i id="goal-fill"></i></span>
+        <p class="muted" id="goal-progress"></p>
+        <button type="button" id="goal-action" class="btn solid" hidden></button>
+      </section>
+      <section class="panel" id="spec-panel" aria-labelledby="spec-title" hidden>
+        <h2 id="spec-title">Специализация</h2>
+        <div id="specs" class="specs"></div>
+      </section>
+      <section class="panel">
+        <h2>Путь к AGI</h2>
+        <ol id="roadmap" class="roadmap"></ol>
+      </section>
+      <section class="panel">
+        <h2>Откуда доход</h2>
+        <ul id="multipliers" class="multipliers"></ul>
+        <ul id="shares" class="shares"></ul>
+      </section>
+    </aside>
+
     <section class="shop" aria-label="Покупки">
       <div class="shop-head">
         <div class="tabs" role="tablist">
-          <button type="button" role="tab" id="tab-generators" aria-controls="generators" aria-selected="true">Источники</button>
+          <button type="button" role="tab" id="tab-generators" aria-controls="generators-panel" aria-selected="true">Источники</button>
           <button type="button" role="tab" id="tab-upgrades" aria-controls="upgrades" aria-selected="false">Улучшения <span id="upgrade-badge" class="badge" hidden></span></button>
         </div>
         <div class="amounts" id="amounts" role="group" aria-label="Сколько покупать">
-          <button type="button" data-amount="1" aria-pressed="true">1</button>
-          <button type="button" data-amount="10" aria-pressed="false">10</button>
+          <button type="button" data-amount="1" aria-pressed="true">×1</button>
+          <button type="button" data-amount="10" aria-pressed="false">×10</button>
           <button type="button" data-amount="max" aria-pressed="false">Макс</button>
         </div>
       </div>
-      <ul id="generators" class="list" role="tabpanel" aria-labelledby="tab-generators"></ul>
-      <ul id="upgrades" class="list" role="tabpanel" aria-labelledby="tab-upgrades" hidden></ul>
+      <div id="generators-panel" class="list" role="tabpanel" aria-labelledby="tab-generators">
+        <ul id="generators" class="cards"></ul>
+      </div>
+      <div id="upgrades" class="list" role="tabpanel" aria-labelledby="tab-upgrades" hidden></div>
     </section>
   </main>
 

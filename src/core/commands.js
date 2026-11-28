@@ -1,11 +1,14 @@
 import {
-  BURST, CLICKS_PER_SECOND_LIMIT, EPOCHS, GENERATOR_BY_ID, UPGRADE_BY_ID,
+  BURST, CLICKS_PER_SECOND_LIMIT, EPOCHS, GENERATOR_BY_ID, SKILL_BY_ID, SPEC_EPOCH,
+  SPECIALIZATION_BY_ID, UPGRADE_BY_ID,
 } from './config.js';
+import { perks, skillBlock } from './perks.js';
 import {
   clickValue, generatorCost, isUnlocked, isUpgradeAvailable, maxAffordable, nextEpoch,
   prestigeGain, steadyProduction,
 } from './economy.js';
 import { emptyGenerators, nextBurstDelay } from './state.js';
+import { affordableUpgrades } from './insights.js';
 
 export function earn(s, amount) {
   s.data += amount;
@@ -44,12 +47,41 @@ export function buyUpgrade(s, id) {
   return true;
 }
 
+/** Покупает всё, на что хватает, от дешёвых к дорогим. @returns {number} сколько куплено */
+export function buyAllUpgrades(s) {
+  let count = 0;
+  for (const upgrade of affordableUpgrades(s)) {
+    if (buyUpgrade(s, upgrade.id)) count++;
+  }
+  return count;
+}
+
 export function train(s) {
   const next = nextEpoch(s);
   if (!next || next.cost > s.data) return false;
   s.data -= next.cost;
   s.epoch++;
+  s.quality = 0;
   if (s.epoch === EPOCHS.length - 1) s.won = true;
+  return true;
+}
+
+/** Записывает качество ручного обучения, если модель с тех пор не сменилась. */
+export function finishTraining(s, epoch, quality) {
+  if (s.epoch !== epoch || !(quality > 0)) return false;
+  s.quality = Math.min(1, quality);
+  return true;
+}
+
+export function chooseSpecialization(s, id) {
+  if (s.spec || s.epoch < SPEC_EPOCH || !SPECIALIZATION_BY_ID.has(id)) return false;
+  s.spec = id;
+  return true;
+}
+
+export function buySkill(s, id) {
+  if (!SKILL_BY_ID.has(id) || skillBlock(s, id)) return false;
+  s.skills.push(id);
   return true;
 }
 
@@ -62,13 +94,16 @@ export function prestige(s, rng) {
     data: 0,
     runEarned: 0,
     epoch: 0,
-    generators: emptyGenerators(),
+    quality: 0,
+    spec: null,
     upgrades: [],
     buffs: [],
     burst: null,
-    nextBurstIn: nextBurstDelay(rng),
     won: false,
   });
+  const next = perks(s);
+  s.generators = { ...emptyGenerators(), ...next.starters };
+  s.nextBurstIn = nextBurstDelay(rng) * next.burstDelay;
   return true;
 }
 
@@ -77,8 +112,9 @@ export function catchBurst(s, rng) {
   s.burst = null;
   s.stats.bursts++;
   const reward = BURST.rewards[Math.floor(rng() * BURST.rewards.length)];
+  const { burstReward } = perks(s);
   if (reward.kind === 'instant') {
-    const amount = Math.max(
+    const amount = burstReward * Math.max(
       steadyProduction(s) * reward.productionSeconds,
       clickValue(s) * reward.clicks,
     );
@@ -86,7 +122,8 @@ export function catchBurst(s, rng) {
     return { kind: reward.kind, amount };
   }
   const existing = s.buffs.find((b) => b.kind === reward.kind);
-  if (existing) existing.remaining = reward.duration;
-  else s.buffs.push({ kind: reward.kind, mult: reward.mult, remaining: reward.duration });
-  return { ...reward };
+  const mult = reward.mult * burstReward;
+  if (existing) Object.assign(existing, { mult, remaining: reward.duration });
+  else s.buffs.push({ kind: reward.kind, mult, remaining: reward.duration });
+  return { ...reward, mult };
 }

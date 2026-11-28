@@ -29,3 +29,18 @@ test('без переобучений игра длиннее, чем с ним�
   const without = playBot({ allowPrestige: false, hours: 24 }).log.agi;
   assert.ok(without === null || without > withPrestige);
 });
+
+test('003 SC-001: без умений и ручного обучения темп прежний', () => {
+  const { log } = playBot({ spec: null, skills: false });
+  between(minutes(log.firstPrestige), 15, 60, 'первое переобучение, мин');
+  between(minutes(log.agi), 90, 360, 'AGI, мин');
+  between(minutes(playBot({ spec: null, skills: false, cps: 2 }).log.agi), 90, 360, 'неторопливый, мин');
+});
+
+for (const spec of ['vision', 'language', 'games']) {
+  test(`003 SC-002: идеальное обучение и умения не ломают темп (${spec})`, () => {
+    const { log } = playBot({ spec, quality: 1, cps: spec === 'vision' ? 8 : 5 });
+    between(minutes(log.agi), 60, 360, 'AGI, мин');
+    between(log.longestGap, 0, 180, 'пауза без покупок, с');
+  });
+}
