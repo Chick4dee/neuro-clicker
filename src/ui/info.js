@@ -3,6 +3,8 @@ import {
   EPOCHS, GENERATOR_BY_ID, SPECIALIZATIONS, SPECIALIZATION_BY_ID, SPEC_EPOCH,
 } from '../core/config.js';
 import { epochCost, steadyProduction } from '../core/economy.js';
+import { isPoisoned, streakMultiplier } from '../core/labeling.js';
+import { CHARACTER_NAMES, TRAITS, dominantTrait, endingFor } from '../core/story.js';
 import { incomeShares, multipliers, nextGoal } from '../core/insights.js';
 import { formatDuration, formatNumber, formatWeights, plural } from '../core/format.js';
 import { $, h, setAttr, setText } from './dom.js';
@@ -32,6 +34,29 @@ function goalTexts(goal) {
 export function createInfo(getState, { onGoal, onSpecialize }) {
   let specKey = null;
 
+  const traits = TRAITS.map((t) => {
+    const fill = h('i', {});
+    const value = h('b', {});
+    $('traits').append(h('li', {}, h('span', {}, t.name), h('span', { class: 'bar' }, fill), value));
+    return { id: t.id, fill, value };
+  });
+
+  function updateCharacter(s) {
+    const trait = dominantTrait(s);
+    const ending = endingFor(s);
+    const known = s.endings.includes(ending.id) ? `«${ending.name}»` : 'ещё неизвестному';
+    setText($('character-name'), `${trait ? `${CHARACTER_NAMES[trait]} модель` : 'Ещё формируется'}. Идёт к финалу: ${known}.`);
+    const top = Math.max(1, ...Object.values(s.character));
+    for (const row of traits) {
+      row.fill.style.width = `${(s.character[row.id] / top) * 100}%`;
+      setText(row.value, String(s.character[row.id]));
+    }
+    const { streak } = s.labeling;
+    setText($('labeling-status'), isPoisoned(s)
+      ? 'Данные отравлены ошибками: модель называет котов батонами. Верные разметки это лечат.'
+      : `Серия разметки: ${streak}, доход +${Math.round((streakMultiplier(s) - 1) * 100)} %.`);
+  }
+
   function updateSpec(s) {
     $('spec-panel').hidden = !s.spec && s.epoch < SPEC_EPOCH;
     const key = s.spec ?? '';
@@ -60,7 +85,7 @@ export function createInfo(getState, { onGoal, onSpecialize }) {
 
   const MULTIPLIERS = [
     ['epoch', 'Модель'], ['quality', 'Качество обучения'], ['spec', 'Специализация'],
-    ['global', 'Общие улучшения'], ['weights', 'Веса'], ['achievements', 'Достижения'],
+    ['streak', 'Серия разметки'], ['global', 'Общие улучшения'], ['weights', 'Веса'], ['achievements', 'Достижения'],
   ];
   const chips = MULTIPLIERS.map(([key, label]) => {
     const value = h('b', {});
@@ -99,6 +124,7 @@ export function createInfo(getState, { onGoal, onSpecialize }) {
     if (label) setText(goalButton, label);
 
     updateSpec(s);
+    updateCharacter(s);
 
     roadmap.forEach(({ node, detail }, i) => {
       node.className = i < s.epoch ? 'done' : i === s.epoch ? 'current' : '';

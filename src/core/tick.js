@@ -3,6 +3,8 @@ import { clickValue, steadyProduction } from './economy.js';
 import { perks } from './perks.js';
 import { earn } from './commands.js';
 import { nextBurstDelay } from './state.js';
+import { createCard, nextCardDelay } from './labeling.js';
+import { INCIDENTS_RULES, createIncident, nextIncidentDelay } from './incidents.js';
 
 /** Доход за dt секунд с учётом того, что бонусы могут закончиться внутри интервала. */
 function incomeOver(s, dt) {
@@ -26,10 +28,10 @@ function advanceBuffs(s, dt) {
 /**
  * Продвигает игру на dt секунд активной игры.
  * @param {() => number} rng
- * @param {{holdBurst?: boolean}} [options] не готовить всплеск, пока игрок его не увидит
+ * @param {{hold?: boolean}} [options] не готовить новые всплески и карточки, пока игрок занят
  */
-export function tick(s, dt, rng, { holdBurst = false } = {}) {
-  const events = { burstSpawned: false, burstExpired: false };
+export function tick(s, dt, rng, { hold = false } = {}) {
+  const events = { burstSpawned: false, burstExpired: false, cardSpawned: false, incidentSpawned: false };
   if (!(dt > 0)) return events;
   const bonus = perks(s);
   earn(s, incomeOver(s, dt));
@@ -45,7 +47,7 @@ export function tick(s, dt, rng, { holdBurst = false } = {}) {
       s.nextBurstIn = nextBurstDelay(rng) * bonus.burstDelay;
       events.burstExpired = true;
     }
-  } else if (!holdBurst) {
+  } else if (!hold) {
     s.nextBurstIn -= dt;
     if (s.nextBurstIn <= 0) {
       s.burst = { remaining: bonus.burstLifetime, x: rng(), y: rng() };
@@ -53,7 +55,46 @@ export function tick(s, dt, rng, { holdBurst = false } = {}) {
       events.burstSpawned = true;
     }
   }
+  s.verse = Math.max(0, s.verse - dt);
+  s.arenaWait = Math.max(0, s.arenaWait - dt);
+  tickCard(s, dt, rng, hold, events);
+  tickIncident(s, dt, rng, hold, events);
   return events;
+}
+
+// На экране одновременно только одна карточка: разметка или выходка.
+function tickCard(s, dt, rng, hold, events) {
+  if (s.card) {
+    s.card.remaining -= dt;
+    if (s.card.remaining <= 0) {
+      s.card = null;
+      s.nextCardIn = nextCardDelay(rng);
+    }
+    return;
+  }
+  if (hold || s.incident) return;
+  s.nextCardIn -= dt;
+  if (s.nextCardIn <= 0) {
+    s.card = createCard(rng);
+    events.cardSpawned = true;
+  }
+}
+
+function tickIncident(s, dt, rng, hold, events) {
+  if (s.incident) {
+    s.incident.remaining -= dt;
+    if (s.incident.remaining <= 0) {
+      s.incident = null;
+      s.nextIncidentIn = nextIncidentDelay(rng);
+    }
+    return;
+  }
+  if (s.epoch < INCIDENTS_RULES.minEpoch) return;
+  s.nextIncidentIn = Math.max(0, s.nextIncidentIn - dt);
+  if (!hold && !s.card && s.nextIncidentIn === 0) {
+    s.incident = createIncident(s, rng);
+    events.incidentSpawned = true;
+  }
 }
 
 /**
@@ -64,6 +105,10 @@ export function applyOffline(s, seconds) {
   if (!(seconds >= OFFLINE.minSeconds)) return null;
   s.buffs = [];
   s.burst = null;
+  s.card = null;
+  s.incident = null;
+  s.verse = Math.max(0, s.verse - seconds);
+  s.arenaWait = Math.max(0, s.arenaWait - seconds);
   const { offlineMax, offlineRate } = perks(s);
   const counted = Math.min(seconds, offlineMax);
   const gained = steadyProduction(s) * counted * offlineRate;

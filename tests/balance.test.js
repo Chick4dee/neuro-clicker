@@ -44,3 +44,16 @@ for (const spec of ['vision', 'language', 'games']) {
     between(log.longestGap, 0, 180, 'пауза без покупок, с');
   });
 }
+
+for (const [name, options] of [
+  ['обычный увлечённый', { engaged: true }],
+  ['самый сильный', { engaged: true, quality: 1, spec: 'games', incidentChoice: 1 }],
+  ['кликающий, зрение', { engaged: true, quality: 1, spec: 'vision', cps: 8, incidentChoice: 1 }],
+  ['неторопливый без умений', { engaged: true, spec: null, skills: false, cps: 2 }],
+]) {
+  test(`004 SC-001: темп со всеми занятиями (${name})`, () => {
+    const { log } = playBot(options);
+    between(minutes(log.agi), 60, 360, 'AGI, мин');
+    between(log.longestGap, 0, 180, 'пауза без покупок, с');
+  });
+}

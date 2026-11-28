@@ -87,7 +87,7 @@ test('специализация выбирается один раз и не р
   assert.equal(nextGoal(s).kind, 'spec');
   const click = clickValue(s);
   assert.equal(chooseSpecialization(s, 'vision'), true);
-  close(assert, clickValue(s), click * 3);
+  close(assert, clickValue(s), click * 2.5);
   assert.equal(chooseSpecialization(s, 'language'), false);
 });
 
@@ -145,7 +145,7 @@ test('новые достижения выдаются', () => {
   const s = stateWith({ quality: 0.95, spec: 'games', skills: ['kit-1'] });
   const ids = checkAchievements(s).map((a) => a.id);
   assert.deepEqual(ids, ['quality-90', 'spec-1', 'skill-1']);
-  assert.equal(ACHIEVEMENTS.length, 29);
+  assert.equal(ACHIEVEMENTS.length, 35);
 });
 
 test('сохранение версии 1 переносится без потерь', () => {

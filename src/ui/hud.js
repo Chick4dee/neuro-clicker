@@ -1,6 +1,7 @@
 // Счётчик, бонусы, панель модели и всплеск.
 import { ACHIEVEMENTS, EPOCHS, PRESTIGE_THRESHOLD, QUALITY_BONUS, SKILLS } from '../core/config.js';
 import { freeWeights, skillBlock } from '../core/perks.js';
+import { ENDINGS } from '../core/story.js';
 import { clickValue, nextEpoch, prestigeGain, productionPerSecond, steadyProduction } from '../core/economy.js';
 import { formatDuration, formatNumber, formatWeights } from '../core/format.js';
 import { $, h, setAttr, setText } from './dom.js';
@@ -55,19 +56,22 @@ export function createHud(getState) {
     setText($('skill-badge'), String(learnable));
     setAttr($('open-skills'), 'title', `Свободных весов: ${formatNumber(freeWeights(s))}`);
     setText($('achievement-count'), `${s.achievements.length}/${ACHIEVEMENTS.length}`);
+    setText($('ending-count'), `${s.endings.length}/${ENDINGS.length}`);
     setText($('tap-gain'), `+${decimal(clickValue(s))}`);
 
     const buffs = $('buffs');
     while (buffs.childElementCount > s.buffs.length) buffs.lastElementChild.remove();
     s.buffs.forEach((b, i) => {
       const node = buffs.children[i] ?? buffs.appendChild(h('li', {}));
-      setText(node, `${BUFF_NAMES[b.kind]} ×${decimal(b.mult)}, ещё ${Math.ceil(b.remaining)} с`);
+      const name = b.mult === 0 ? 'Модель отдыхает' : `${BUFF_NAMES[b.kind]} ×${String(Math.round(b.mult * 100) / 100).replace('.', ',')}`;
+      setText(node, `${name}, ещё ${Math.ceil(b.remaining)} с`);
+      node.classList.toggle('bad', b.mult < 1);
     });
 
     const burst = $('burst');
     if (s.burst) {
       if (burst.hidden) {
-        const box = $('arena').getBoundingClientRect();
+        const box = burst.parentElement.getBoundingClientRect();
         burst.style.left = `${18 + s.burst.x * Math.max(0, box.width - 128)}px`;
         burst.style.top = `${18 + s.burst.y * Math.max(0, box.height - 128)}px`;
         burst.hidden = false;

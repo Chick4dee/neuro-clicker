@@ -9,6 +9,9 @@ import {
 } from './economy.js';
 import { emptyGenerators, nextBurstDelay } from './state.js';
 import { affordableUpgrades } from './insights.js';
+import { emptyCharacter, recordEnding } from './story.js';
+import { LABELING } from './labeling.js';
+import { INCIDENTS_RULES } from './incidents.js';
 
 export function earn(s, amount) {
   s.data += amount;
@@ -62,7 +65,10 @@ export function train(s) {
   s.data -= next.cost;
   s.epoch++;
   s.quality = 0;
-  if (s.epoch === EPOCHS.length - 1) s.won = true;
+  if (s.epoch === EPOCHS.length - 1) {
+    s.won = true;
+    recordEnding(s);
+  }
   return true;
 }
 
@@ -100,6 +106,16 @@ export function prestige(s, rng) {
     buffs: [],
     burst: null,
     won: false,
+    // Новая модель начинает с чистого листа.
+    character: emptyCharacter(),
+    labeling: { ...s.labeling, streak: 0, poison: 0 },
+    card: null,
+    nextCardIn: LABELING.firstDelay,
+    incident: null,
+    nextIncidentIn: INCIDENTS_RULES.firstDelay,
+    verse: 0,
+    arenaWait: 0,
+    ending: null,
   });
   const next = perks(s);
   s.generators = { ...emptyGenerators(), ...next.starters };
@@ -121,7 +137,8 @@ export function catchBurst(s, rng) {
     earn(s, amount);
     return { kind: reward.kind, amount };
   }
-  const existing = s.buffs.find((b) => b.kind === reward.kind);
+  // Эффекты событий живут отдельно: всплеск продлевает только свой бонус.
+  const existing = s.buffs.find((b) => b.kind === reward.kind && !b.source);
   const mult = reward.mult * burstReward;
   if (existing) Object.assign(existing, { mult, remaining: reward.duration });
   else s.buffs.push({ kind: reward.kind, mult, remaining: reward.duration });

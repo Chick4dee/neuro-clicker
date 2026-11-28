@@ -81,10 +81,72 @@ h1 { font-size: 17px; font-weight: 800; }
 .score .main { flex: 1 0 auto; }
 .score .main dd { font-size: clamp(34px, 3.6vw, 52px); font-weight: 800; line-height: 1.1; color: var(--lamp); }
 
-.arena { position: relative; flex: 1; min-height: 170px; display: flex; flex-direction: column; overflow: hidden; }
-.buffs { position: absolute; top: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 1; pointer-events: none; }
+/* Окно не сжимается: если тесно, прокручивается вся средняя колонка. */
+.board { position: relative; flex: 1 0 auto; }
+.stage { overflow-y: auto; }
+.stage > * { flex-shrink: 0; }
+.board-tabs { display: flex; gap: 18px; padding: 0 18px; border-bottom: 1px solid #383c32; }
+.board-tabs button { padding: 6px 0 5px; font-weight: 800; color: var(--on-black-soft); border-bottom: 3px solid transparent; }
+.board-tabs button[aria-selected='true'] { color: var(--on-black); border-color: var(--lamp); }
+.view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.arena { position: relative; flex: 1; min-height: 150px; display: flex; flex-direction: column; overflow: hidden; }
+.buffs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 10px; }
+.buffs:not(:empty) { padding-top: 8px; }
+.buffs li.bad { background: #e4462a; color: #fff; }
+
+/* Чат */
+.chat, .contest { gap: 8px; padding: 10px 18px 14px; }
+.view-note { font-size: 13px; color: var(--on-black-soft); }
+.chat-log { flex: 1 1 0; min-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.chat-log li { max-width: 85%; padding: 6px 10px; border-radius: 3px; overflow-wrap: anywhere; }
+.chat-log li:first-child { margin-top: auto; }
+.chat-log .you { align-self: flex-end; border: 1px solid var(--on-black-soft); }
+.chat-log .model { align-self: flex-start; background: var(--lamp); color: var(--black); font-weight: 600; }
+.chat-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-quick button { flex: 0 0 auto; padding: 3px 9px; border: 1px solid #5a6050; border-radius: 3px; font-size: 13px; }
+.chat-quick button:hover { border-color: var(--lamp); }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid #5a6050; border-radius: 3px; background: #0f100d; color: var(--on-black); font: inherit; }
+.chat-form button { padding: 7px 14px; border-radius: 3px; background: var(--lamp); color: var(--black); font-weight: 800; }
+
+/* Арена */
+.segments { display: flex; flex-wrap: wrap; gap: 6px; }
+.segments button { padding: 4px 10px; border: 1px solid #5a6050; border-radius: 3px; font-size: 13px; }
+.segments button[aria-pressed='true'] { background: var(--on-black); color: var(--black); border-color: var(--on-black); }
+.leaderboard { counter-reset: place; }
+.leaderboard li { counter-increment: place; display: flex; gap: 8px; padding: 1px 8px; font-size: 13px; }
+.leaderboard li::before { content: counter(place) '.'; width: 20px; color: var(--on-black-soft); }
+.leaderboard span { flex: 1; }
+.leaderboard .you { background: var(--lamp); color: var(--black); font-weight: 800; }
+.leaderboard .you::before { color: var(--black); }
+.cheat { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.cheat input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--lamp); }
+.contest .stop[aria-disabled='true'] { background: transparent; color: var(--on-black-soft); border: 1px solid #5a6050; cursor: default; }
+
+/* Карточка разметки и выходки */
+.popup { display: grid; gap: 8px; margin: 0 10px 10px; padding: 12px; background: var(--face); color: var(--ink); border-radius: 3px; border-top: 5px solid var(--lamp); }
+.popup h3 { font-size: 15.5px; font-weight: 800; }
+.popup :focus-visible { outline-color: var(--red); }
+.card-task { display: flex; gap: 14px; align-items: center; }
+.picture { flex: 0 0 auto; width: 92px; height: 92px; padding: 4px; background: #f1f3ed; border: 2px solid var(--ink); border-radius: 3px; }
+.picture svg { display: block; width: 100%; height: 100%; }
+.answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.answers button { min-width: 100px; padding: 8px 14px; border-radius: 3px; background: var(--ink); color: #fff; font-weight: 800; text-transform: none; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.choices button { display: grid; align-content: start; gap: 3px; text-align: left; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 3px; }
+.choices button:hover { background: var(--lamp); }
+.choices span { font-size: 12.5px; }
+.choices small { font-size: 12px; font-weight: 800; }
+.popup-timer { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.popup-timer .bar { flex: 1; }
+body.training .board-tabs, body.training .view, body.training .popup { display: none; }
+
+/* Характер */
+.traits { margin: 8px 0; }
+.traits li { display: grid; grid-template-columns: 82px 1fr 20px; gap: 8px; align-items: center; padding: 2px 0; }
+.traits b { text-align: right; font-weight: 600; }
 .buffs li { padding: 3px 10px; background: var(--lamp); color: var(--black); font-weight: 600; }
-.arena canvas { flex: 1; width: 100%; min-height: 0; }
+.arena canvas { flex: 1 1 0; width: 100%; min-height: 0; }
 .tap { position: absolute; inset: 0; user-select: none; }
 .tap:focus-visible { outline-offset: -4px; }
 .tap-hint { padding: 0 12px 12px; text-align: center; color: var(--on-black-soft); pointer-events: none; }
@@ -93,7 +155,7 @@ h1 { font-size: 17px; font-weight: 800; }
 .float { position: absolute; transform: translate(-50%, -50%); font-size: 24px; font-weight: 800; color: var(--lamp); text-shadow: 0 2px 6px #000; white-space: nowrap; animation: rise .9s ease-out forwards; }
 .still .float { animation: none; }
 @keyframes rise { to { transform: translate(-50%, -190%); opacity: 0; } }
-.burst { position: absolute; z-index: 2; width: 92px; height: 92px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: #e4462a; color: #fff; font-weight: 800; box-shadow: 0 0 0 5px var(--black), 0 0 0 8px #e4462a; animation: throb .7s ease-in-out infinite alternate; }
+.burst { position: absolute; z-index: 3; width: 92px; height: 92px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: #e4462a; color: #fff; font-weight: 800; box-shadow: 0 0 0 5px var(--black), 0 0 0 8px #e4462a; animation: throb .7s ease-in-out infinite alternate; }
 .still .burst { animation: none; }
 @keyframes throb { to { transform: scale(1.08); } }
 
@@ -118,7 +180,7 @@ h1 { font-size: 17px; font-weight: 800; }
 .training-head h2 { font-size: 16px; }
 .top .badge { background: var(--lamp); color: var(--black); }
 .training-head span { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
-.training canvas { flex: 1; width: 100%; min-height: 90px; }
+.training canvas { flex: 1 1 0; width: 100%; min-height: 100px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--on-black-soft); }
 .legend span::before { content: ''; display: inline-block; width: 18px; margin-right: 6px; vertical-align: middle; border-top: 3px solid var(--lamp); }
 .legend .key-train::before { border-top: 2px dashed var(--on-black-soft); }
@@ -129,7 +191,7 @@ h1 { font-size: 17px; font-weight: 800; }
 .score-line { font-weight: 600; }
 .stop { padding: 10px; border-radius: 3px; background: var(--lamp); color: var(--black); font-weight: 800; }
 body.training .board { min-height: 440px; }
-body.training .arena, body.training .model-actions, body.training .news { display: none; }
+body.training .model-actions, body.training .news { display: none; }
 
 /* Специализация и умения */
 .specs { display: grid; gap: 8px; margin-top: 10px; }
@@ -248,6 +310,8 @@ textarea { width: 100%; height: 90px; padding: 8px; border: 2px solid var(--ink)
   .score { gap: 4px 20px; }
   .score .main { flex-basis: 100%; }
   .arena { flex: none; height: clamp(220px, 34dvh, 340px); }
+  .chat { height: 430px; flex: none; }
+  .stage { overflow: visible; }
   .plate p, .news { display: none; }
   .shop-head { position: sticky; top: 0; z-index: 3; background: var(--face); }
   .list { overflow: visible; }

@@ -18,10 +18,16 @@ import { createInfo } from './ui/info.js';
 import { createSound } from './ui/sound.js';
 import { createNews } from './ui/news.js';
 import { createTrainingView } from './ui/training.js';
+import { createViews } from './ui/views.js';
+import { createPopup } from './ui/popup.js';
+import { answerCard, LABELS } from './core/labeling.js';
+import { chooseIncident } from './core/incidents.js';
+import { compete } from './core/arena.js';
+import { reply } from './core/chat.js';
 import { floatText, toast } from './ui/effects.js';
 import {
   confirmPrestige, initDialogs, showAchievements, showBlocking, showMessage, showOffline,
-  showSettings, showSkills, showStats, showVictory,
+  showEndings, showSettings, showSkills, showStats, showVictory,
 } from './ui/dialogs.js';
 
 const SAVE_KEY = 'neuroclicker-save';
@@ -136,7 +142,43 @@ const training = createTrainingView({
   },
 });
 
+const views = createViews({
+  getState: () => state,
+  onSay: (text) => {
+    if (frozen) return null;
+    const answer = reply(state, text, rng);
+    play('click');
+    awardAchievements();
+    return answer;
+  },
+  onCompete: (testId, cheat) => {
+    let outcome = null;
+    act(() => (outcome = compete(state, testId, cheat, rng)), 'burst');
+    return outcome;
+  },
+});
+const popup = createPopup({
+  getState: () => state,
+  onAnswer: (choice) => {
+    let result = null;
+    act(() => (result = answerCard(state, choice, rng)), 'buy');
+    if (!result) return;
+    if (result.correct) toast('Верно', `+${formatNumber(result.reward)} данных, серия ${result.streak}`);
+    else toast('Мимо', `Это был ${LABELS[result.answer]}. Серия обнулилась.`);
+  },
+  onChoose: (index) => {
+    let result = null;
+    act(() => (result = chooseIncident(state, index, rng)), 'train');
+    if (!result) return;
+    if (result.backfired) toast('Не обошлось', 'Риск сработал: смотрите на доход и запас данных.');
+    else if (result.gained) toast('Решено', `+${formatNumber(result.gained)} данных`);
+    else toast('Решено', 'Модель это запомнит.');
+  },
+});
+
 function render() {
+  views.update();
+  popup();
   document.body.classList.toggle('still', !motion());
   network.setEpoch(state.epoch);
   hud();
@@ -175,7 +217,8 @@ function advance() {
     const report = applyOffline(state, dt);
     if (report) showOffline(report);
   } else {
-    tick(state, dt, rng, { holdBurst: training.active });
+    const events = tick(state, dt, rng, { hold: training.active || $('dialog').open });
+    if (events.cardSpawned || events.incidentSpawned) play('achievement');
   }
 }
 
@@ -219,19 +262,23 @@ $('train-auto').addEventListener('click', () => {
 
 $('prestige').addEventListener('click', () => {
   if (training.active || $('prestige').getAttribute('aria-disabled') === 'true') return;
-  confirmPrestige(state, () => act(() => prestige(state, rng), 'train'));
+  confirmPrestige(state, () => {
+    if (act(() => prestige(state, rng), 'train')) views.reset();
+  });
 });
 
 function replaceState(next) {
   training.cancel();
   state = next;
   last = Date.now();
+  views.reset();
   save();
   render();
 }
 
 $('open-skills').addEventListener('click', () => showSkills(() => state,
   (id) => act(() => buySkill(state, id), 'buy')));
+$('open-endings').addEventListener('click', () => showEndings(state));
 $('open-achievements').addEventListener('click', () => showAchievements(state));
 $('open-stats').addEventListener('click', () => showStats(state));
 $('open-settings').addEventListener('click', () => showSettings({

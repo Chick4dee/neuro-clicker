@@ -1,5 +1,6 @@
 import { ACHIEVEMENTS, EPOCHS, SKILLS, SKILL_BRANCHES, SKILL_BY_ID, WEIGHT_BONUS } from '../core/config.js';
 import { freeWeights, skillBlock } from '../core/perks.js';
+import { ENDINGS, ENDING_BY_ID } from '../core/story.js';
 import { achievementProgress } from '../core/achievements.js';
 import { prestigeGain } from '../core/economy.js';
 import { formatDuration, formatNumber, formatWeights } from '../core/format.js';
@@ -136,9 +137,23 @@ export function showSkills(getState, onBuy) {
   });
 }
 
+export function showEndings(s) {
+  open('Финалы', () => [
+    h('p', {}, `Открыто ${s.endings.length} из ${ENDINGS.length}. Финал зависит от характера модели и специализации.`),
+    h('ul', { class: 'rows' }, ...ENDINGS.map((e) => {
+      const found = s.endings.includes(e.id);
+      return h('li', { class: found ? '' : 'pending' },
+        h('span', {}, h('strong', {}, found ? e.name : 'Неизвестный финал'), h('small', {}, found ? e.text : e.hint)));
+    })),
+    actions(button('Закрыть', close, 'solid')),
+  ]);
+}
+
 export function showVictory(s) {
-  open('AGI обучена', () => [
-    h('p', {}, 'Вы прошли путь от одного нейрона до модели, которая разобралась во всём. Первым делом она попросила не называть её чат-ботом.'),
+  const ending = ENDING_BY_ID.get(s.ending);
+  open(ending ? `AGI обучена. Финал: ${ending.name}` : 'AGI обучена', () => [
+    h('p', {}, ending?.text ?? 'Вы прошли путь от одного нейрона до модели, которая разобралась во всём.'),
+    h('p', {}, `Открыто финалов: ${s.endings.length} из ${ENDINGS.length}. Переобучитесь, чтобы увидеть другие.`),
     h('ul', { class: 'rows' },
       row('Время в игре', formatDuration(s.stats.playTime)),
       row('Кликов', formatNumber(s.stats.clicks)),

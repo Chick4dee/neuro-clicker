@@ -11,6 +11,9 @@ import {
 } from '../src/core/commands.js';
 import { tick } from '../src/core/tick.js';
 import { checkAchievements } from '../src/core/achievements.js';
+import { answerCard } from '../src/core/labeling.js';
+import { chooseIncident } from '../src/core/incidents.js';
+import { compete } from '../src/core/arena.js';
 
 export function seededRng(seed = 1) {
   let x = seed >>> 0 || 1;
@@ -52,6 +55,7 @@ function bestPurchase(s, cps) {
  */
 export function playBot({
   hours = 12, cps = 5, seed = 7, allowPrestige = true, spec = 'language', skills = true, quality = 0,
+  engaged = false, incidentChoice = 0,
 } = {}) {
   const rng = seededRng(seed);
   const s = createState(rng);
@@ -64,6 +68,12 @@ export function playBot({
     if (s.burst) catchBurst(s, rng);
     checkAchievements(s);
     if (spec) chooseSpecialization(s, spec);
+    // «Увлечённый» игрок отвечает на всё и участвует в арене.
+    if (engaged) {
+      if (s.card) answerCard(s, s.card.answer, rng);
+      if (s.incident) chooseIncident(s, incidentChoice, rng);
+      if (s.arenaWait === 0) compete(s, spec ?? 'vision', false, rng);
+    }
     for (let n = 0; n < 50; n++) {
       const best = bestPurchase(s, cps);
       const epoch = s.epoch;

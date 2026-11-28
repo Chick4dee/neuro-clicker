@@ -3,6 +3,7 @@ import {
   PRESTIGE_EXPONENT, PRESTIGE_THRESHOLD, QUALITY_BONUS, UPGRADES, UPGRADE_BY_ID, WEIGHT_BONUS,
 } from './config.js';
 import { perks } from './perks.js';
+import { streakMultiplier } from './labeling.js';
 
 const effects = (s, type) =>
   s.upgrades.map((id) => UPGRADE_BY_ID.get(id).effect).filter((e) => e.type === type);
@@ -13,6 +14,7 @@ const product = (list) => list.reduce((acc, e) => acc * e.mult, 1);
 export const baseMultiplier = (s) =>
   EPOCHS[s.epoch].mult *
   (1 + QUALITY_BONUS * s.quality) *
+  streakMultiplier(s) *
   (1 + WEIGHT_BONUS * s.weights) *
   (1 + ACHIEVEMENT_BONUS * s.achievements.length);
 

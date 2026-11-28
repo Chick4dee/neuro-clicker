@@ -14,6 +14,7 @@
     <h1>От перцептрона до AGI</h1>
     <nav class="menu" aria-label="Меню">
       <button type="button" id="open-skills">Умения <span id="skill-badge" class="badge" hidden></span></button>
+      <button type="button" id="open-endings">Финалы <span id="ending-count"></span></button>
       <button type="button" id="open-achievements">Достижения <span id="achievement-count"></span></button>
       <button type="button" id="open-stats">Статистика</button>
       <button type="button" id="open-settings">Настройки</button>
@@ -30,16 +31,44 @@
         <div><dt>Веса</dt><dd id="weights">0</dd></div>
       </dl>
 
+      <div class="board-tabs" id="board-tabs" role="tablist" aria-label="Окно прибора">
+        <button type="button" role="tab" id="tab-network" aria-controls="network-view" aria-selected="true">Сеть</button>
+        <button type="button" role="tab" id="tab-chat" aria-controls="chat-view" aria-selected="false" tabindex="-1">Чат</button>
+        <button type="button" role="tab" id="tab-arena" aria-controls="arena-view" aria-selected="false" tabindex="-1">Арена</button>
+      </div>
+      <ul id="buffs" class="buffs" aria-live="polite"></ul>
+
+      <div id="network-view" class="view" role="tabpanel" aria-labelledby="tab-network">
       <div class="arena" id="arena">
-        <ul id="buffs" class="buffs" aria-live="polite"></ul>
         <canvas id="network" aria-hidden="true"></canvas>
         <button type="button" id="train-click" class="tap" aria-label="Разметить данные (клик по сети)"></button>
         <div id="floats" class="floats" aria-hidden="true"></div>
-        <button type="button" id="burst" class="burst" hidden>
-          <span>Всплеск!</span><small id="burst-time"></small>
-        </button>
         <p class="tap-hint" aria-hidden="true">Нажимайте на лампы: <b id="tap-gain">+1</b> за клик</p>
       </div>
+      </div>
+
+      <div id="chat-view" class="view chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+        <p id="chat-who" class="view-note"></p>
+        <ol id="chat-log" class="chat-log" aria-live="polite"></ol>
+        <div id="chat-quick" class="chat-quick"></div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" maxlength="120" autocomplete="off" aria-label="Сообщение модели" placeholder="Напишите модели">
+          <button type="submit">Отправить</button>
+        </form>
+      </div>
+
+      <div id="arena-view" class="view contest" role="tabpanel" aria-labelledby="tab-arena" hidden>
+        <div id="arena-tests" class="segments" role="group" aria-label="Испытание"></div>
+        <ol id="arena-table" class="leaderboard"></ol>
+        <p id="arena-status" class="view-note" aria-live="polite"></p>
+        <label class="cheat"><input type="checkbox" id="cheat"><span id="cheat-text"></span></label>
+        <button type="button" id="arena-go" class="stop"></button>
+      </div>
+
+      <div id="popup" class="popup" role="group" aria-label="Задание" aria-live="polite" hidden></div>
+      <button type="button" id="burst" class="burst" hidden>
+        <span>Всплеск!</span><small id="burst-time"></small>
+      </button>
 
       <div id="training" class="training" role="group" aria-labelledby="training-title" hidden>
         <div class="training-head"><h2 id="training-title"></h2><span id="training-time"></span></div>
@@ -84,6 +113,12 @@
       <section class="panel" id="spec-panel" aria-labelledby="spec-title" hidden>
         <h2 id="spec-title">Специализация</h2>
         <div id="specs" class="specs"></div>
+      </section>
+      <section class="panel" aria-labelledby="character-title">
+        <h2 id="character-title">Характер</h2>
+        <p id="character-name"></p>
+        <ul id="traits" class="traits"></ul>
+        <p id="labeling-status" class="muted"></p>
       </section>
       <section class="panel">
         <h2>Путь к AGI</h2>

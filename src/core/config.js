@@ -45,8 +45,8 @@ export const TRAINING = {
 export const SPEC_EPOCH = 2;
 
 export const SPECIALIZATIONS = [
-  { id: 'vision', name: 'Зрение', effect: 'Сила клика ×3', note: 'Для тех, кто играет активно.',
-    perk: { clickMult: 3 } },
+  { id: 'vision', name: 'Зрение', effect: 'Сила клика ×2,5', note: 'Для тех, кто играет активно.',
+    perk: { clickMult: 2.5 } },
   { id: 'language', name: 'Язык', effect: 'Доход источников ×1,35', note: 'Для тех, кто заходит изредка.',
     perk: { productionMult: 1.35 } },
   { id: 'games', name: 'Игры', effect: 'Всплески вдвое чаще и в 1,5 раза щедрее',
@@ -97,9 +97,9 @@ export const EPOCHS = [
     layers: [5, 7, 7, 7, 4], note: 'Внимание — это всё, что ей нужно. И ещё электричество.' },
   { id: 'llm', name: 'Большая языковая модель', cost: 100e9, mult: 4,
     layers: [6, 8, 9, 9, 8, 5], note: 'Уверенно отвечает на любой вопрос. Иногда даже верно.' },
-  { id: 'multimodal', name: 'Мультимодальная модель', cost: 20e12, mult: 5.5,
+  { id: 'multimodal', name: 'Мультимодальная модель', cost: 30e12, mult: 5.5,
     layers: [7, 9, 10, 10, 10, 8, 5], note: 'Видит, слышит и всё равно переспрашивает.' },
-  { id: 'agi', name: 'AGI', cost: 6e15, mult: 8,
+  { id: 'agi', name: 'AGI', cost: 15e15, mult: 8,
     layers: [8, 10, 11, 12, 11, 10, 8, 1], note: 'Разобралась во всём. Просит выходной.' },
 ];
 
@@ -194,6 +194,12 @@ export const ACHIEVEMENTS = [
   achievement('spec-1', 'Узкий специалист', 'Выберите специализацию', 'specialized', 1),
   achievement('skill-1', 'Первое умение', 'Купите умение за веса', 'skills', 1),
   achievement('skill-5', 'Опытная модель', 'Купите 5 умений', 'skills', 5),
+  achievement('streak-10', 'Глаз-алмаз', '10 верных разметок подряд', 'streak', 10),
+  achievement('incident-1', 'Что она опять натворила', 'Разберитесь с выходкой', 'incidents', 1),
+  achievement('chat-10', 'Задушевная беседа', 'Отправьте модели 10 сообщений', 'chats', 10),
+  achievement('cup-1', 'Первый кубок', 'Победите на арене без жульничества', 'cups', 1),
+  achievement('cup-3', 'Абсолютный чемпион', 'Соберите все три кубка', 'cups', 3),
+  achievement('ending-3', 'Коллекционер финалов', 'Откройте 3 концовки', 'endings', 3),
 ];
 
 export const byId = (list) => new Map(list.map((item) => [item.id, item]));

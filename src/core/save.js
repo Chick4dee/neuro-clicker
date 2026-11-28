@@ -2,12 +2,15 @@ import {
   ACHIEVEMENT_BY_ID, EPOCHS, GENERATORS, SKILL_BY_ID, SPECIALIZATION_BY_ID, UPGRADE_BY_ID,
 } from './config.js';
 import { createState } from './state.js';
+import { TESTS } from './arena.js';
+import { INCIDENT_BY_ID } from './incidents.js';
+import { ENDING_BY_ID, emptyCharacter } from './story.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 const GAME = 'neuroclicker';
 
 export function serialize(s, nowMs) {
-  const { clickTimes, burst, ...state } = s;
+  const { clickTimes, burst, card, incident, ...state } = s;
   return JSON.stringify({ game: GAME, version: SAVE_VERSION, savedAt: nowMs, state });
 }
 
@@ -16,6 +19,16 @@ class BadSave extends Error {}
 /** Переносы между версиями: ключ — из какой версии переносим. */
 const MIGRATIONS = {
   1: (state) => ({ ...state, quality: 0, spec: null, skills: [] }),
+  2: (state) => {
+    const fresh = createState(() => 0.5);
+    const added = ['labeling', 'nextCardIn', 'nextIncidentIn', 'lastIncident', 'character', 'verse',
+      'arenaWait', 'cups', 'ending', 'endings'];
+    return {
+      ...state,
+      ...Object.fromEntries(added.map((key) => [key, fresh[key]])),
+      stats: { ...fresh.stats, ...state.stats },
+    };
+  },
 };
 
 const number = (value, name) => {
@@ -53,7 +66,19 @@ function restore(raw) {
   if (!Array.isArray(raw.buffs)) throw new BadSave('поле «buffs» повреждено');
   s.buffs = raw.buffs
     .filter((b) => b && (b.kind === 'prod' || b.kind === 'click'))
-    .map((b) => ({ kind: b.kind, mult: number(b.mult, 'mult'), remaining: number(b.remaining, 'remaining') }));
+    .map((b) => ({
+      kind: b.kind, mult: number(b.mult, 'mult'), remaining: number(b.remaining, 'remaining'),
+      ...(b.source === 'event' && { source: 'event' }),
+    }));
+  const labeling = object(raw.labeling, 'labeling');
+  for (const key of Object.keys(s.labeling)) s.labeling[key] = integer(labeling[key], key);
+  const character = object(raw.character, 'character');
+  for (const key of Object.keys(emptyCharacter())) s.character[key] = integer(character[key], key);
+  for (const key of ['nextCardIn', 'nextIncidentIn', 'verse', 'arenaWait']) s[key] = number(raw[key], key);
+  s.lastIncident = INCIDENT_BY_ID.has(raw.lastIncident) ? raw.lastIncident : null;
+  s.cups = knownIds(raw.cups, 'cups', new Set(TESTS.map((t) => t.id)));
+  s.ending = ENDING_BY_ID.has(raw.ending) ? raw.ending : null;
+  s.endings = knownIds(raw.endings, 'endings', ENDING_BY_ID);
   s.nextBurstIn = number(raw.nextBurstIn, 'nextBurstIn');
   const stats = object(raw.stats, 'stats');
   for (const key of Object.keys(s.stats)) s.stats[key] = number(stats[key], key);
