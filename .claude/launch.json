@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "neuroclicker",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["build/serve.mjs", "--watch"],
+      "port": 4173
+    }
+  ]
+}

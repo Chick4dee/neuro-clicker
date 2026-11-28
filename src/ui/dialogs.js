@@ -1,0 +1,172 @@
+import { ACHIEVEMENTS, EPOCHS, OFFLINE, WEIGHT_BONUS } from '../core/config.js';
+import { achievementProgress } from '../core/achievements.js';
+import { prestigeGain } from '../core/economy.js';
+import { formatDuration, formatNumber, formatWeights } from '../core/format.js';
+import { $, h } from './dom.js';
+
+const queue = [];
+let current = null;
+
+function showNext() {
+  const dialog = $('dialog');
+  if (dialog.open || !queue.length) return;
+  current = queue.shift();
+  dialog.replaceChildren(h('h2', { id: 'dialog-title' }, current.title), ...current.body());
+  dialog.showModal();
+}
+
+function close() {
+  $('dialog').close();
+}
+
+/** Диалоги показываются по очереди и не перебивают друг друга. */
+function open(title, body, { locked = false } = {}) {
+  queue.push({ title, body, locked });
+  showNext();
+}
+
+export function initDialogs() {
+  const dialog = $('dialog');
+  dialog.addEventListener('close', () => {
+    current = null;
+    showNext();
+  });
+  dialog.addEventListener('cancel', (event) => {
+    if (current?.locked) event.preventDefault();
+  });
+  // Chrome закрывает диалог повторным Esc даже после preventDefault.
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && current?.locked) event.preventDefault();
+  });
+}
+
+const button = (label, onclick, className = '') =>
+  h('button', { type: 'button', class: `btn ${className}`, onclick }, label);
+const actions = (...buttons) => h('div', { class: 'actions' }, ...buttons);
+const row = (label, value) => h('li', {}, h('span', {}, label), h('span', { class: 'value' }, value));
+
+export function showMessage(title, text, label = 'Продолжить') {
+  open(title, () => [h('p', {}, text), actions(button(label, close, 'solid'))]);
+}
+
+export function showBlocking(title, text, label, onclick) {
+  queue.length = 0;
+  if ($('dialog').open) close();
+  // Событие close приходит позже, поэтому открываем в следующей задаче.
+  setTimeout(() => open(title, () => [h('p', {}, text), actions(button(label, onclick, 'solid'))], { locked: true }));
+}
+
+export function showOffline({ seconds, gained }) {
+  const capped = seconds > OFFLINE.maxSeconds
+    ? ` Засчитаны только первые ${formatDuration(OFFLINE.maxSeconds)}.` : '';
+  showMessage('Пока вас не было',
+    `Прошло ${formatDuration(seconds)}. Источники собрали ${formatNumber(gained)} данных на половинной скорости.${capped}`,
+    'Забрать');
+}
+
+export function showAchievements(s) {
+  open('Достижения', () => [
+    h('p', {}, `Получено ${s.achievements.length} из ${ACHIEVEMENTS.length}. Каждое даёт +1 % ко всему доходу.`),
+    h('ul', { class: 'rows' }, ...ACHIEVEMENTS.map((a) => {
+      const done = s.achievements.includes(a.id);
+      return h('li', { class: done ? '' : 'pending' },
+        h('span', {}, h('strong', {}, a.name), h('small', {}, a.goal)),
+        h('span', { class: 'value' }, done ? 'Получено' : `${Math.floor(achievementProgress(s, a) * 100)} %`));
+    })),
+    actions(button('Закрыть', close, 'solid')),
+  ]);
+}
+
+export function showStats(s) {
+  open('Статистика', () => [
+    h('ul', { class: 'rows' },
+      row('Модель', EPOCHS[s.epoch].name),
+      row('Кликов', formatNumber(s.stats.clicks)),
+      row('Данных за этот забег', formatNumber(s.runEarned)),
+      row('Данных за всё время', formatNumber(s.totalEarned)),
+      row('Время в игре', formatDuration(s.stats.playTime)),
+      row('Переобучений', formatNumber(s.stats.prestiges)),
+      row('Весов', `${formatNumber(s.weights)} (+${formatNumber(Math.round(s.weights * WEIGHT_BONUS * 100))} % дохода)`),
+      row('Поймано всплесков', formatNumber(s.stats.bursts))),
+    actions(button('Закрыть', close, 'solid')),
+  ]);
+}
+
+export function confirmPrestige(s, onConfirm) {
+  open('Переобучить с нуля?', () => {
+    const gain = prestigeGain(s);
+    return [
+      h('p', {}, 'Данные, источники, улучшения и модель сбросятся. Достижения и статистика останутся.'),
+      h('p', {}, `Вы получите ${formatWeights(gain)}. Весь доход вырастет навсегда: каждый вес даёт +5 %. Всего станет ${formatNumber(s.weights + gain)}.`),
+      actions(
+        button('Отмена', close),
+        button('Переобучить', () => { close(); onConfirm(); }, 'solid')),
+    ];
+  });
+}
+
+export function showVictory(s) {
+  open('AGI обучена', () => [
+    h('p', {}, 'Вы прошли путь от одного нейрона до модели, которая разобралась во всём. Первым делом она попросила не называть её чат-ботом.'),
+    h('ul', { class: 'rows' },
+      row('Время в игре', formatDuration(s.stats.playTime)),
+      row('Кликов', formatNumber(s.stats.clicks)),
+      row('Данных за всё время', formatNumber(s.totalEarned)),
+      row('Переобучений', formatNumber(s.stats.prestiges))),
+    actions(button('Играть дальше', close, 'solid')),
+  ]);
+}
+
+export function showSettings({ settings, onChange, onExport, onImport, onReset }) {
+  const toggle = (key, label, note) => h('li', {},
+    h('label', { for: `setting-${key}` }, label, h('small', {}, note)),
+    h('input', {
+      type: 'checkbox', id: `setting-${key}`, checked: settings[key],
+      onchange: (event) => onChange(key, event.target.checked),
+    }));
+
+  open('Настройки', () => {
+    const area = h('textarea', { id: 'save-text', 'aria-label': 'Строка сохранения', spellcheck: 'false', placeholder: 'Вставьте сюда строку сохранения, чтобы загрузить её' });
+    const status = h('p', { class: 'error', role: 'status' });
+    const reset = button('Сбросить всё', () => {
+      if (reset.dataset.armed) {
+        close();
+        onReset();
+        return;
+      }
+      reset.dataset.armed = '1';
+      reset.textContent = 'Точно стереть весь прогресс?';
+      reset.classList.add('solid');
+    }, 'danger');
+
+    return [
+      h('ul', { class: 'rows' },
+        toggle('sound', 'Звук', 'Щелчки и сигналы'),
+        toggle('motion', 'Анимация', 'Импульсы в сети и всплывающие числа')),
+      h('div', { class: 'section' },
+        h('h3', {}, 'Перенос прогресса'),
+        area, status,
+        actions(
+          button('Показать мою строку', async () => {
+            area.value = onExport();
+            area.select();
+            try {
+              await navigator.clipboard.writeText(area.value);
+              status.textContent = 'Строка скопирована.';
+            } catch {
+              status.textContent = 'Скопируйте выделенную строку.';
+            }
+          }),
+          button('Загрузить из строки', () => {
+            const result = onImport(area.value);
+            if (result.ok) close();
+            else status.textContent = `Не загружено: ${result.reason}. Прогресс не изменён.`;
+          }))),
+      h('div', { class: 'section' },
+        h('h3', {}, 'Начать заново'),
+        h('p', {}, 'Стирает всё, включая веса и достижения.'),
+        reset),
+      actions(button('Закрыть', close, 'solid')),
+    ];
+  });
+}

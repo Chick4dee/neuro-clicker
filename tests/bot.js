@@ -1,0 +1,86 @@
+// Бот, имитирующий активного игрока: кликает и покупает самое выгодное.
+import { EPOCHS, GENERATORS, UPGRADES } from '../src/core/config.js';
+import { createState } from '../src/core/state.js';
+import {
+  availableUpgrades, clickValue, generatorCost, isUnlocked, nextEpoch, prestigeGain,
+  steadyProduction,
+} from '../src/core/economy.js';
+import { buyGenerator, buyUpgrade, catchBurst, click, prestige, train } from '../src/core/commands.js';
+import { tick } from '../src/core/tick.js';
+import { checkAchievements } from '../src/core/achievements.js';
+
+export function seededRng(seed = 1) {
+  let x = seed >>> 0 || 1;
+  return () => {
+    x ^= x << 13; x >>>= 0;
+    x ^= x >>> 17;
+    x ^= x << 5; x >>>= 0;
+    return x / 2 ** 32;
+  };
+}
+
+const income = (s, cps) => steadyProduction(s) + cps * clickValue({ ...s, buffs: [] });
+
+/** Покупка с наименьшим временем «накопить + окупить». */
+function bestPurchase(s, cps) {
+  const now = Math.max(income(s, cps), 0.001);
+  const options = [];
+  const consider = (cost, apply, buy) => {
+    const copy = { ...s, generators: { ...s.generators }, upgrades: [...s.upgrades] };
+    apply(copy);
+    const delta = income(copy, cps) - now;
+    if (delta > 0) options.push({ cost, buy, score: Math.max(0, cost - s.data) / now + cost / delta });
+  };
+  for (const g of GENERATORS) {
+    if (!isUnlocked(s, g.id)) continue;
+    consider(generatorCost(s, g.id), (c) => c.generators[g.id]++, () => buyGenerator(s, g.id, 1));
+  }
+  for (const u of availableUpgrades(s)) {
+    consider(u.cost, (c) => c.upgrades.push(u.id), () => buyUpgrade(s, u.id));
+  }
+  const next = nextEpoch(s);
+  if (next) consider(next.cost, (c) => c.epoch++, () => train(s));
+  options.sort((a, b) => a.score - b.score);
+  return options[0];
+}
+
+/**
+ * @returns журнал: моменты первых событий и самая длинная пауза без покупок в первые 30 минут.
+ */
+export function playBot({ hours = 12, cps = 5, seed = 7, allowPrestige = true } = {}) {
+  const rng = seededRng(seed);
+  const s = createState(rng);
+  const log = { firstGenerator: null, epochs: {}, firstPrestige: null, agi: null, longestGap: 0, prestiges: [] };
+  let lastPurchase = 0;
+  for (let t = 1; t <= hours * 3600; t++) {
+    for (let i = 0; i < cps; i++) click(s, t * 1000 + (i * 1000) / cps);
+    tick(s, 1, rng);
+    if (s.burst) catchBurst(s, rng);
+    checkAchievements(s);
+    for (let n = 0; n < 50; n++) {
+      const best = bestPurchase(s, cps);
+      if (!best || best.cost > s.data || !best.buy()) break;
+      if (log.firstPrestige === null && t <= 1800) {
+        log.longestGap = Math.max(log.longestGap, t - lastPurchase);
+      }
+      lastPurchase = t;
+      log.firstGenerator ??= t;
+      if (s.epoch > 0) log.epochs[s.epoch] ??= t;
+    }
+    if (s.won) {
+      log.agi = t;
+      break;
+    }
+    const gain = prestigeGain(s);
+    if (gain > 0) {
+      log.firstPrestige ??= t;
+      // Переобучаемся, когда веса вырастут минимум вдвое.
+      if (allowPrestige && gain >= Math.max(15, s.weights)) {
+        prestige(s, rng);
+        log.prestiges.push({ t, weights: s.weights });
+        lastPurchase = t;
+      }
+    }
+  }
+  return { log, state: s, totals: { epochs: EPOCHS.length, upgrades: UPGRADES.length } };
+}

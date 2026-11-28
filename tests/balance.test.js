@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { playBot } from './bot.js';
+
+const minutes = (t) => t / 60;
+const between = (value, low, high, what) =>
+  assert.ok(value !== null && value !== undefined && value >= low && value <= high,
+    `${what}: ${value}, ожидалось ${low}–${high}`);
+
+for (const seed of [7, 99]) {
+  test(`темп активной игры соответствует спецификации (seed ${seed})`, () => {
+    const { log } = playBot({ seed });
+    between(log.firstGenerator, 1, 30, 'SC-001 первый источник, с');
+    between(minutes(log.epochs[1]), 1, 6, 'SC-002 вторая модель, мин');
+    between(minutes(log.firstPrestige), 15, 60, 'SC-003 первое переобучение, мин');
+    between(minutes(log.agi), 90, 360, 'SC-004 AGI, мин');
+    between(log.longestGap, 0, 180, 'SC-005 пауза без покупок, с');
+  });
+}
+
+test('неторопливый игрок тоже доходит до AGI в срок', () => {
+  const { log } = playBot({ cps: 2 });
+  between(minutes(log.epochs[1]), 1, 6, 'вторая модель, мин');
+  between(minutes(log.agi), 90, 360, 'AGI, мин');
+});
+
+test('без переобучений игра длиннее, чем с ними', () => {
+  const withPrestige = playBot().log.agi;
+  const without = playBot({ allowPrestige: false, hours: 24 }).log.agi;
+  assert.ok(without === null || without > withPrestige);
+});
