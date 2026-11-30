@@ -51,6 +51,7 @@ export function createHud(getState) {
     setText($('per-second'), decimal(productionPerSecond(s)));
     setText($('per-click'), decimal(clickValue(s)));
     setText($('weights'), formatNumber(s.weights));
+    setText($('money'), `${formatNumber(s.money)} ₽`);
     const learnable = SKILLS.filter((x) => !skillBlock(s, x.id)).length;
     $('skill-badge').hidden = !learnable;
     setText($('skill-badge'), String(learnable));

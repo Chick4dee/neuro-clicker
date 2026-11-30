@@ -29,12 +29,14 @@
         <div><dt>В секунду</dt><dd id="per-second">0</dd></div>
         <div><dt>За клик</dt><dd id="per-click">1</dd></div>
         <div><dt>Веса</dt><dd id="weights">0</dd></div>
+        <div><dt>Рубли</dt><dd id="money">0 ₽</dd></div>
       </dl>
 
       <div class="board-tabs" id="board-tabs" role="tablist" aria-label="Окно прибора">
         <button type="button" role="tab" id="tab-network" aria-controls="network-view" aria-selected="true">Сеть</button>
         <button type="button" role="tab" id="tab-chat" aria-controls="chat-view" aria-selected="false" tabindex="-1">Чат</button>
         <button type="button" role="tab" id="tab-arena" aria-controls="arena-view" aria-selected="false" tabindex="-1">Арена</button>
+        <button type="button" role="tab" id="tab-economy" aria-controls="economy-view" aria-selected="false" tabindex="-1">Биржа</button>
       </div>
       <ul id="buffs" class="buffs" aria-live="polite"></ul>
 
@@ -63,6 +65,36 @@
         <p id="arena-status" class="view-note" aria-live="polite"></p>
         <label class="cheat"><input type="checkbox" id="cheat"><span id="cheat-text"></span></label>
         <button type="button" id="arena-go" class="stop"></button>
+      </div>
+
+      <div id="economy-view" class="view exchange" role="tabpanel" aria-labelledby="tab-economy" hidden>
+        <div id="deal" class="deal-box" hidden>
+          <p id="deal-text"></p>
+          <span class="bar"><i id="deal-fill"></i></span>
+        </div>
+        <section>
+          <h3>Куда идут мощности</h3>
+          <input type="range" id="share" min="0" step="5" aria-label="Доля мощностей для клиентов, в процентах">
+          <p id="share-text" class="view-note"></p>
+        </section>
+        <section>
+          <h3>Биржа</h3>
+          <canvas id="market-chart" role="img" aria-label="График цен за последние минуты"></canvas>
+          <ul id="prices" class="prices"></ul>
+          <p id="market-news" class="market-news" aria-live="polite"></p>
+          <div id="sales" class="trade"></div>
+        </section>
+        <section>
+          <h3>Лаборатория за рубли</h3>
+          <div id="items" class="trade"></div>
+        </section>
+        <section>
+          <h3>Качество данных</h3>
+          <span class="bar dirt"><i id="dirt-fill"></i></span>
+          <p id="dirt-text" class="view-note"></p>
+          <button type="button" id="clean" class="clean"></button>
+          <p id="links" class="view-note"></p>
+        </section>
       </div>
 
       <div id="popup" class="popup" role="group" aria-label="Задание" aria-live="polite" hidden></div>

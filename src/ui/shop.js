@@ -7,6 +7,7 @@ import {
 import { formatDuration, formatNumber, plural } from '../core/format.js';
 import { $, h, setAttr, setText } from './dom.js';
 import { tile, upgradeTile } from './icons.js';
+import { synergyStatus } from '../core/synergy.js';
 
 const decimal = (value) => formatNumber(value, { decimals: true });
 const mult = (value) => `×${String(value).replace('.', ',')}`;
@@ -64,6 +65,7 @@ function generatorRow(g, onBuy) {
   const income = h('p', { class: 'income' });
   const progress = bar();
   const next = h('p', { class: 'next' });
+  const link = h('p', { class: 'next' });
   const gain = h('p', { class: 'gain' });
   const unlock = h('p', { class: 'unlock' });
   const buy = buyButton(() => onBuy(g.id));
@@ -71,9 +73,9 @@ function generatorRow(g, onBuy) {
     h('div', { class: 'preview' }, art, locked, count),
     h('div', { class: 'info' },
       h('div', { class: 'title' }, name, h('span', { class: 'levels' }, level, h('span', { class: 'pips' }, ...pips))),
-      income, progress.node, next),
+      income, progress.node, next, link),
     h('div', { class: 'deal' }, h('div', {}, gain, unlock, buy.wait), buy.node));
-  return { g, item, art, locked, count, name, level, pips, income, progress, next, gain, unlock, buy };
+  return { g, item, art, locked, count, name, level, pips, income, progress, next, link, gain, unlock, buy };
 }
 
 export function createShop({ getState, onBuyGenerator, onBuyUpgrade, onBuyAll }) {
@@ -129,6 +131,7 @@ export function createShop({ getState, onBuyGenerator, onBuyUpgrade, onBuyAll })
         lockedShown = true;
         setText(row.income, `Откроется с моделью «${EPOCHS[g.epoch].name}»`);
         setText(row.next, '');
+        setText(row.link, '');
         continue;
       }
       const owned = s.generators[g.id];
@@ -151,6 +154,16 @@ export function createShop({ getState, onBuyGenerator, onBuyUpgrade, onBuyAll })
           ? `${owned} из ${info.nextCount} до уровня ${info.level + 1} (доход ×2)`
           : 'Все уровни открыты');
       row.next.classList.toggle('hot', info.waiting > 0);
+      const status = synergyStatus(s, g.id);
+      row.link.hidden = !status || !owned;
+      if (status && owned) {
+        const { synergy, missing } = status;
+        const power = `×${String(synergy.mult).replace('.', ',')}`;
+        setText(row.link, missing.length
+          ? `Связка «${synergy.name}» ${power}: ещё ${missing.map((m) => `${m.count} (${GENERATOR_BY_ID.get(m.source).name.toLowerCase()})`).join(' и ')}`
+          : `Связка «${synergy.name}» работает: ${power}`);
+        row.link.classList.toggle('hot', !missing.length);
+      }
       setText(row.gain, gainText(preview));
       const levels = preview.unlocks.map((u) => u.id.split('-').pop()).join(' и ');
       setText(row.unlock, levels ? `Откроет улучшение уровня ${levels}` : '');

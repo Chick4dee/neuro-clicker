@@ -5,6 +5,9 @@ import { earn } from './commands.js';
 import { nextBurstDelay } from './state.js';
 import { createCard, nextCardDelay } from './labeling.js';
 import { INCIDENTS_RULES, createIncident, nextIncidentDelay } from './incidents.js';
+import { earnMoney, moneyPerSecond, updateDirt } from './business.js';
+import { updateMarket } from './market.js';
+import { INVESTORS, createOffer, nextOfferDelay, updateDeal } from './investors.js';
 
 /** Доход за dt секунд с учётом того, что бонусы могут закончиться внутри интервала. */
 function incomeOver(s, dt) {
@@ -31,13 +34,20 @@ function advanceBuffs(s, dt) {
  * @param {{hold?: boolean}} [options] не готовить новые всплески и карточки, пока игрок занят
  */
 export function tick(s, dt, rng, { hold = false } = {}) {
-  const events = { burstSpawned: false, burstExpired: false, cardSpawned: false, incidentSpawned: false };
+  const events = {
+    burstSpawned: false, burstExpired: false, cardSpawned: false, incidentSpawned: false,
+    offerSpawned: false, news: null, deal: null,
+  };
   if (!(dt > 0)) return events;
   const bonus = perks(s);
   earn(s, incomeOver(s, dt));
   // Авторазметчик кликает без временных бонусов и не идёт в статистику кликов.
   if (bonus.autoClicks) earn(s, bonus.autoClicks * clickValue({ ...s, buffs: [] }) * dt);
   advanceBuffs(s, dt);
+  earnMoney(s, moneyPerSecond(s) * dt);
+  updateDirt(s, dt);
+  events.news = updateMarket(s, dt, rng);
+  events.deal = updateDeal(s, dt);
   s.stats.playTime += dt;
 
   if (s.burst) {
@@ -59,7 +69,25 @@ export function tick(s, dt, rng, { hold = false } = {}) {
   s.arenaWait = Math.max(0, s.arenaWait - dt);
   tickCard(s, dt, rng, hold, events);
   tickIncident(s, dt, rng, hold, events);
+  tickOffer(s, dt, rng, hold, events);
   return events;
+}
+
+function tickOffer(s, dt, rng, hold, events) {
+  if (s.offer) {
+    s.offer.remaining -= dt;
+    if (s.offer.remaining <= 0) {
+      s.offer = null;
+      s.nextOfferIn = nextOfferDelay(rng);
+    }
+    return;
+  }
+  if (s.epoch < INVESTORS.minEpoch || s.deal) return;
+  s.nextOfferIn = Math.max(0, s.nextOfferIn - dt);
+  if (!hold && !s.card && !s.incident && s.nextOfferIn === 0 && s.generators.intern + s.generators.parser > 0) {
+    s.offer = createOffer(s, rng);
+    events.offerSpawned = true;
+  }
 }
 
 // На экране одновременно только одна карточка: разметка или выходка.
@@ -72,7 +100,7 @@ function tickCard(s, dt, rng, hold, events) {
     }
     return;
   }
-  if (hold || s.incident) return;
+  if (hold || s.incident || s.offer) return;
   s.nextCardIn -= dt;
   if (s.nextCardIn <= 0) {
     s.card = createCard(rng);
@@ -91,7 +119,7 @@ function tickIncident(s, dt, rng, hold, events) {
   }
   if (s.epoch < INCIDENTS_RULES.minEpoch) return;
   s.nextIncidentIn = Math.max(0, s.nextIncidentIn - dt);
-  if (!hold && !s.card && s.nextIncidentIn === 0) {
+  if (!hold && !s.card && !s.offer && s.nextIncidentIn === 0) {
     s.incident = createIncident(s, rng);
     events.incidentSpawned = true;
   }
@@ -107,12 +135,17 @@ export function applyOffline(s, seconds) {
   s.burst = null;
   s.card = null;
   s.incident = null;
+  s.offer = null;
+  // Сделка рассчитана на присутствие: пока игрока нет, она отменяется без штрафа.
+  s.deal = null;
   s.verse = Math.max(0, s.verse - seconds);
   s.arenaWait = Math.max(0, s.arenaWait - seconds);
   const { offlineMax, offlineRate } = perks(s);
   const counted = Math.min(seconds, offlineMax);
   const gained = steadyProduction(s) * counted * offlineRate;
+  const money = moneyPerSecond(s) * counted * offlineRate;
   if (gained <= 0) return null;
   earn(s, gained);
-  return { seconds, gained, counted, rate: offlineRate };
+  earnMoney(s, money);
+  return { seconds, gained, money, counted, rate: offlineRate };
 }

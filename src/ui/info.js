@@ -85,7 +85,8 @@ export function createInfo(getState, { onGoal, onSpecialize }) {
 
   const MULTIPLIERS = [
     ['epoch', 'Модель'], ['quality', 'Качество обучения'], ['spec', 'Специализация'],
-    ['streak', 'Серия разметки'], ['global', 'Общие улучшения'], ['weights', 'Веса'], ['achievements', 'Достижения'],
+    ['streak', 'Серия разметки'], ['servers', 'Серверы'], ['data', 'Доля в данные'],
+    ['global', 'Общие улучшения'], ['weights', 'Веса'], ['achievements', 'Достижения'],
   ];
   const chips = MULTIPLIERS.map(([key, label]) => {
     const value = h('b', {});

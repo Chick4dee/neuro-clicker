@@ -145,7 +145,7 @@ test('новые достижения выдаются', () => {
   const s = stateWith({ quality: 0.95, spec: 'games', skills: ['kit-1'] });
   const ids = checkAchievements(s).map((a) => a.id);
   assert.deepEqual(ids, ['quality-90', 'spec-1', 'skill-1']);
-  assert.equal(ACHIEVEMENTS.length, 35);
+  assert.equal(ACHIEVEMENTS.length, 39);
 });
 
 test('сохранение версии 1 переносится без потерь', () => {

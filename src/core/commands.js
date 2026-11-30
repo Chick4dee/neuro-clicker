@@ -12,6 +12,8 @@ import { affordableUpgrades } from './insights.js';
 import { emptyCharacter, recordEnding } from './story.js';
 import { LABELING } from './labeling.js';
 import { INCIDENTS_RULES } from './incidents.js';
+import { emptyItems } from './business.js';
+import { INVESTORS } from './investors.js';
 
 export function earn(s, amount) {
   s.data += amount;
@@ -116,6 +118,12 @@ export function prestige(s, rng) {
     verse: 0,
     arenaWait: 0,
     ending: null,
+    money: 0,
+    items: emptyItems(),
+    dirt: 0,
+    offer: null,
+    deal: null,
+    nextOfferIn: INVESTORS.firstDelay,
   });
   const next = perks(s);
   s.generators = { ...emptyGenerators(), ...next.starters };

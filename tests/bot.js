@@ -14,6 +14,9 @@ import { checkAchievements } from '../src/core/achievements.js';
 import { answerCard } from '../src/core/labeling.js';
 import { chooseIncident } from '../src/core/incidents.js';
 import { compete } from '../src/core/arena.js';
+import { ITEMS, buyItem, cleanCost, cleanData, setShare } from '../src/core/business.js';
+import { acceptOffer } from '../src/core/investors.js';
+import { sellData } from '../src/core/market.js';
 
 export function seededRng(seed = 1) {
   let x = seed >>> 0 || 1;
@@ -55,7 +58,7 @@ function bestPurchase(s, cps) {
  */
 export function playBot({
   hours = 12, cps = 5, seed = 7, allowPrestige = true, spec = 'language', skills = true, quality = 0,
-  engaged = false, incidentChoice = 0,
+  engaged = false, incidentChoice = 0, trader = false,
 } = {}) {
   const rng = seededRng(seed);
   const s = createState(rng);
@@ -68,6 +71,14 @@ export function playBot({
     if (s.burst) catchBurst(s, rng);
     checkAchievements(s);
     if (spec) chooseSpecialization(s, spec);
+    // «Предприниматель» отдаёт клиентам пятую часть мощностей, тратит рубли и берёт сделки.
+    if (trader) {
+      setShare(s, 0.2);
+      if (s.offer) acceptOffer(s, rng);
+      for (const x of ITEMS) buyItem(s, x.id);
+      if (s.dirt > 0.5 && s.money > cleanCost(s) * 3) cleanData(s);
+      if (t % 300 === 0 && s.market.data > 1.3) sellData(s, 0.1);
+    }
     // «Увлечённый» игрок отвечает на всё и участвует в арене.
     if (engaged) {
       if (s.card) answerCard(s, s.card.answer, rng);

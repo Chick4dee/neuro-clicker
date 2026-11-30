@@ -8,9 +8,9 @@ import { formatDuration, formatNumber } from '../core/format.js';
 import { $, h, setAttr, setText } from './dom.js';
 
 const MAX_MESSAGES = 40;
-const VIEWS = ['network-view', 'chat-view', 'arena-view'];
+const VIEWS = ['network-view', 'chat-view', 'arena-view', 'economy-view'];
 
-export function createViews({ getState, onSay, onCompete }) {
+export function createViews({ getState, onSay, onCompete, onShow }) {
   const tabs = [...$('board-tabs').children];
   const log = $('chat-log');
   let current = 0;
@@ -24,6 +24,7 @@ export function createViews({ getState, onSay, onCompete }) {
       $(VIEWS[i]).hidden = i !== index;
     });
     update();
+    onShow();
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => select(i));

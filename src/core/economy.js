@@ -4,6 +4,8 @@ import {
 } from './config.js';
 import { perks } from './perks.js';
 import { streakMultiplier } from './labeling.js';
+import { dataFactor, serverBoost } from './business.js';
+import { synergyMultiplier } from './synergy.js';
 
 const effects = (s, type) =>
   s.upgrades.map((id) => UPGRADE_BY_ID.get(id).effect).filter((e) => e.type === type);
@@ -21,12 +23,18 @@ export const baseMultiplier = (s) =>
 export const buffMultiplier = (s, kind) =>
   s.buffs.filter((b) => b.kind === kind).reduce((acc, b) => acc * b.mult, 1);
 
-/** Доход одного источника вида id в секунду без временных бонусов. */
-export function generatorRate(s, id) {
+/** Полная мощность одного источника: до раздачи клиентам и потерь от грязи. */
+export function grossRate(s, id) {
   const own = effects(s, 'generator').filter((e) => e.target === id);
   return GENERATOR_BY_ID.get(id).rate * product(own) * product(effects(s, 'global')) *
-    baseMultiplier(s) * perks(s).productionMult;
+    baseMultiplier(s) * perks(s).productionMult * serverBoost(s) * synergyMultiplier(s, id);
 }
+
+export const rawProduction = (s, ids = GENERATORS.map((g) => g.id)) =>
+  ids.reduce((sum, id) => sum + (s.generators[id] ? s.generators[id] * grossRate(s, id) : 0), 0);
+
+/** Данные в секунду от одного источника без временных бонусов. */
+export const generatorRate = (s, id) => grossRate(s, id) * dataFactor(s);
 
 export const steadyProduction = (s) =>
   GENERATORS.reduce((sum, g) => sum + (s.generators[g.id] ? s.generators[g.id] * generatorRate(s, g.id) : 0), 0);
@@ -41,19 +49,21 @@ export function clickValue(s) {
 
 /** Цена покупки count штук подряд. */
 export function generatorCost(s, id, count = 1) {
-  const base = GENERATOR_BY_ID.get(id).cost;
   const owned = s.generators[id];
   let total = 0;
-  for (let i = 0; i < count; i++) total += Math.ceil(base * COST_GROWTH ** (owned + i));
+  for (let i = 0; i < count; i++) total += unitCost(s, id, owned + i);
   return total;
 }
 
+/** Цена штуки с номером index с учётом биржевой цены железа. */
+const unitCost = (s, id, index) =>
+  Math.ceil(GENERATOR_BY_ID.get(id).cost * COST_GROWTH ** index * s.market.hardware);
+
 export function maxAffordable(s, id) {
-  const base = GENERATOR_BY_ID.get(id).cost;
   let left = s.data;
   let count = 0;
   for (;;) {
-    const price = Math.ceil(base * COST_GROWTH ** (s.generators[id] + count));
+    const price = unitCost(s, id, s.generators[id] + count);
     if (price > left) return count;
     left -= price;
     count++;

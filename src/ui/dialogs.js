@@ -58,10 +58,11 @@ export function showBlocking(title, text, label, onclick) {
   setTimeout(() => open(title, () => [h('p', {}, text), actions(button(label, onclick, 'solid'))], { locked: true }));
 }
 
-export function showOffline({ seconds, gained, counted, rate }) {
+export function showOffline({ seconds, gained, money, counted, rate }) {
+  const earned = money >= 1 ? ` Клиенты заплатили ${formatNumber(money)} ₽.` : '';
   const capped = seconds > counted ? ` Засчитаны только первые ${formatDuration(counted)}.` : '';
   showMessage('Пока вас не было',
-    `Прошло ${formatDuration(seconds)}. Источники собрали ${formatNumber(gained)} данных на ${Math.round(rate * 100)} % скорости.${capped}`,
+    `Прошло ${formatDuration(seconds)}. Источники собрали ${formatNumber(gained)} данных на ${Math.round(rate * 100)} % скорости.${earned}${capped}`,
     'Забрать');
 }
 
@@ -97,7 +98,7 @@ export function confirmPrestige(s, onConfirm) {
   open('Переобучить с нуля?', () => {
     const gain = prestigeGain(s);
     return [
-      h('p', {}, 'Данные, источники, улучшения, модель и специализация сбросятся. Веса, умения, достижения и статистика останутся.'),
+      h('p', {}, 'Данные, рубли, источники, улучшения, модель и специализация сбросятся. Веса, умения, достижения и статистика останутся.'),
       h('p', {}, `Вы получите ${formatWeights(gain)}. Весь доход вырастет навсегда: каждый вес даёт +5 %. Всего станет ${formatNumber(s.weights + gain)}.`),
       actions(
         button('Отмена', close),

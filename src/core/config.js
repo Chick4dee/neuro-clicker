@@ -97,9 +97,9 @@ export const EPOCHS = [
     layers: [5, 7, 7, 7, 4], note: 'Внимание — это всё, что ей нужно. И ещё электричество.' },
   { id: 'llm', name: 'Большая языковая модель', cost: 100e9, mult: 4,
     layers: [6, 8, 9, 9, 8, 5], note: 'Уверенно отвечает на любой вопрос. Иногда даже верно.' },
-  { id: 'multimodal', name: 'Мультимодальная модель', cost: 30e12, mult: 5.5,
+  { id: 'multimodal', name: 'Мультимодальная модель', cost: 100e12, mult: 5.5,
     layers: [7, 9, 10, 10, 10, 8, 5], note: 'Видит, слышит и всё равно переспрашивает.' },
-  { id: 'agi', name: 'AGI', cost: 15e15, mult: 8,
+  { id: 'agi', name: 'AGI', cost: 250e15, mult: 8,
     layers: [8, 10, 11, 12, 11, 10, 8, 1], note: 'Разобралась во всём. Просит выходной.' },
 ];
 
@@ -200,6 +200,10 @@ export const ACHIEVEMENTS = [
   achievement('cup-1', 'Первый кубок', 'Победите на арене без жульничества', 'cups', 1),
   achievement('cup-3', 'Абсолютный чемпион', 'Соберите все три кубка', 'cups', 3),
   achievement('ending-3', 'Коллекционер финалов', 'Откройте 3 концовки', 'endings', 3),
+  achievement('money-1m', 'Первый миллион', 'Заработайте миллион рублей', 'moneyEarned', 1e6),
+  achievement('synergy-3', 'Всё связано', 'Соберите 3 связки одновременно', 'synergies', 3),
+  achievement('sales-10', 'Биржевой волк', 'Продайте данные 10 раз', 'sales', 10),
+  achievement('deal-3', 'Надёжный партнёр', 'Закройте 3 сделки с инвесторами', 'deals', 3),
 ];
 
 export const byId = (list) => new Map(list.map((item) => [item.id, item]));

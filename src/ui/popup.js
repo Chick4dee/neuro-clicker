@@ -2,7 +2,8 @@
 import { INCIDENT_BY_ID, INCIDENTS_RULES } from '../core/incidents.js';
 import { LABELING, LABELS } from '../core/labeling.js';
 import { TRAITS } from '../core/story.js';
-import { formatDuration } from '../core/format.js';
+import { INVESTORS } from '../core/investors.js';
+import { formatDuration, formatNumber } from '../core/format.js';
 import { $, h, setText } from './dom.js';
 import { picture } from './pictures.js';
 
@@ -33,7 +34,7 @@ export function describeEffect(effect) {
 
 const TRAIT_NAMES = Object.fromEntries(TRAITS.map((t) => [t.id, t.name.toLowerCase()]));
 
-export function createPopup({ getState, onAnswer, onChoose }) {
+export function createPopup({ getState, onAnswer, onChoose, onOffer }) {
   const box = $('popup');
   let shown = '';
   let fill = null;
@@ -72,20 +73,39 @@ export function createPopup({ getState, onAnswer, onChoose }) {
     ];
   }
 
+  function offerView(offer) {
+    const money = `${formatNumber(offer.money)} ₽`;
+    const { challenge, stake } = INVESTORS;
+    const effect = ({ mult, remaining }) => describeBuffs([[mult, remaining]]);
+    const text = offer.kind === 'stake'
+      ? `Даёт ${money} прямо сейчас. Взамен: ${effect(stake.share)}.`
+      : `Добудьте ${formatNumber(offer.goal)} данных за ${formatDuration(offer.seconds)}. Получится: ${money} и ${effect(challenge.reward)}. Не получится: ${effect(challenge.penalty)}.`;
+    return [
+      h('h3', {}, `${offer.investor} предлагает ${offer.kind === 'stake' ? 'деньги за долю' : 'задачу на время'}`),
+      h('p', {}, text),
+      h('div', { class: 'answers' },
+        h('button', { type: 'button', onclick: () => onOffer(true) }, 'Согласиться'),
+        h('button', { type: 'button', onclick: () => onOffer(false) }, 'Отказаться')),
+      timer(),
+    ];
+  }
+
   return function update() {
     const s = getState();
-    const { card, incident } = s;
-    const key = incident ? `incident-${incident.id}` : card ? `card-${card.answer}-${card.options.join()}` : '';
+    const { card, incident, offer } = s;
+    const key = incident ? `incident-${incident.id}` : offer ? `offer-${offer.kind}-${offer.money}`
+      : card ? `card-${card.answer}-${card.options.join()}` : '';
     if (key !== shown) {
       const hadFocus = box.contains(document.activeElement);
       shown = key;
       box.hidden = !key;
-      box.replaceChildren(...(incident ? incidentView(incident) : card ? cardView(card) : []));
+      box.replaceChildren(...(incident ? incidentView(incident) : offer ? offerView(offer)
+        : card ? cardView(card) : []));
       if (hadFocus && !key) $('train-click').focus();
     }
-    const active = incident ?? card;
+    const active = incident ?? offer ?? card;
     if (!active) return;
-    const total = incident ? INCIDENTS_RULES.lifetime : LABELING.lifetime;
+    const total = incident ? INCIDENTS_RULES.lifetime : offer ? INVESTORS.lifetime : LABELING.lifetime;
     fill.style.width = `${Math.max(0, active.remaining / total) * 100}%`;
     setText(clock, `${Math.ceil(active.remaining)} с`);
   };

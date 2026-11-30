@@ -5,6 +5,7 @@ import {
 } from './config.js';
 import { perks } from './perks.js';
 import { streakMultiplier } from './labeling.js';
+import { dataFactor, serverBoost } from './business.js';
 import {
   availableUpgrades, clickValue, generatorCost, generatorRate, isUnlocked, maxAffordable,
   nextEpoch, prestigeGain, steadyProduction,
@@ -136,6 +137,9 @@ export function multipliers(s) {
     quality: 1 + QUALITY_BONUS * s.quality,
     spec: perks(s).productionMult,
     streak: streakMultiplier(s),
+    servers: serverBoost(s),
+    // Сколько мощности остаётся данным после клиентов и грязи.
+    data: dataFactor(s),
     global,
     weights: 1 + WEIGHT_BONUS * s.weights,
     achievements: 1 + ACHIEVEMENT_BONUS * s.achievements.length,

@@ -139,7 +139,29 @@ h1 { font-size: 17px; font-weight: 800; }
 .choices small { font-size: 12px; font-weight: 800; }
 .popup-timer { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .popup-timer .bar { flex: 1; }
-body.training .board-tabs, body.training .view, body.training .popup { display: none; }
+body.is-training .board-tabs, body.is-training .view, body.is-training .popup { display: none; }
+
+/* Биржа */
+.exchange { gap: 14px; padding: 12px 18px 16px; }
+.exchange section { display: grid; gap: 7px; }
+.exchange h3 { font-size: 14px; font-weight: 800; }
+.exchange input[type='range'] { width: 100%; height: 26px; accent-color: var(--lamp); }
+.exchange canvas { width: 100%; height: 110px; background: #0f100d; border-radius: 3px; }
+.prices { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
+.prices li { display: flex; align-items: center; gap: 6px; }
+.prices .swatch { width: 14px; border-top: 3px solid var(--tint); }
+.market-news { font-weight: 600; color: var(--lamp); font-size: 13px; }
+.trade { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.trade button, .clean { display: grid; align-content: start; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--lamp); border-radius: 3px; font-size: 13px; }
+.trade small { color: var(--lamp); font-weight: 600; font-size: 12.5px; }
+.trade button:hover, .clean:hover { background: rgb(255 171 31 / .16); }
+.trade button[aria-disabled='true'], .clean[aria-disabled='true'] { border-color: #5a6050; color: var(--on-black-soft); background: none; cursor: default; }
+.trade button[aria-disabled='true'] small { color: var(--on-black-soft); }
+.clean { justify-self: start; font-weight: 800; }
+.exchange .bar { background: rgb(255 255 255 / .12); height: 6px; }
+.exchange .bar i { background: var(--lamp); }
+.exchange .bar.dirt i { background: #e4462a; }
+.deal-box { display: grid; gap: 6px; padding: 9px 11px; border: 2px solid var(--lamp); border-radius: 3px; font-size: 13px; }
 
 /* Характер */
 .traits { margin: 8px 0; }
@@ -190,8 +212,8 @@ body.training .board-tabs, body.training .view, body.training .popup { display: 
 .rule { font-size: 12.5px; color: var(--on-black-soft); }
 .score-line { font-weight: 600; }
 .stop { padding: 10px; border-radius: 3px; background: var(--lamp); color: var(--black); font-weight: 800; }
-body.training .board { min-height: 440px; }
-body.training .model-actions, body.training .news { display: none; }
+body.is-training .board { min-height: 440px; }
+body.is-training .model-actions, body.is-training .news { display: none; }
 
 /* Специализация и умения */
 .specs { display: grid; gap: 8px; margin-top: 10px; }

@@ -5,12 +5,14 @@ import { createState } from './state.js';
 import { TESTS } from './arena.js';
 import { INCIDENT_BY_ID } from './incidents.js';
 import { ENDING_BY_ID, emptyCharacter } from './story.js';
+import { BUSINESS, ITEMS } from './business.js';
+import { NEWS } from './market.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const GAME = 'neuroclicker';
 
 export function serialize(s, nowMs) {
-  const { clickTimes, burst, card, incident, ...state } = s;
+  const { clickTimes, burst, card, incident, offer, ...state } = s;
   return JSON.stringify({ game: GAME, version: SAVE_VERSION, savedAt: nowMs, state });
 }
 
@@ -19,6 +21,15 @@ class BadSave extends Error {}
 /** Переносы между версиями: ключ — из какой версии переносим. */
 const MIGRATIONS = {
   1: (state) => ({ ...state, quality: 0, spec: null, skills: [] }),
+  3: (state) => {
+    const fresh = createState(() => 0.5);
+    const added = ['money', 'share', 'items', 'dirt', 'market', 'nextOfferIn', 'deal'];
+    return {
+      ...state,
+      ...Object.fromEntries(added.map((key) => [key, fresh[key]])),
+      stats: { ...fresh.stats, ...state.stats },
+    };
+  },
   2: (state) => {
     const fresh = createState(() => 0.5);
     const added = ['labeling', 'nextCardIn', 'nextIncidentIn', 'lastIncident', 'character', 'verse',
@@ -79,6 +90,25 @@ function restore(raw) {
   s.cups = knownIds(raw.cups, 'cups', new Set(TESTS.map((t) => t.id)));
   s.ending = ENDING_BY_ID.has(raw.ending) ? raw.ending : null;
   s.endings = knownIds(raw.endings, 'endings', ENDING_BY_ID);
+  for (const key of ['money', 'nextOfferIn']) s[key] = number(raw[key], key);
+  s.share = Math.min(BUSINESS.maxShare, number(raw.share, 'share'));
+  s.dirt = Math.min(1, number(raw.dirt, 'dirt'));
+  const items = object(raw.items, 'items');
+  for (const x of ITEMS) s.items[x.id] = Math.min(x.max, integer(items[x.id] ?? 0, x.id));
+  const market = object(raw.market, 'market');
+  for (const key of ['demand', 'data', 'hardware', 'wait', 'newsIn']) s.market[key] = number(market[key], key);
+  if (!Array.isArray(market.history)) throw new BadSave('поле «history» повреждено');
+  s.market.history = market.history.slice(-40).map((p) => ({
+    demand: number(p?.demand, 'demand'), data: number(p?.data, 'data'), hardware: number(p?.hardware, 'hardware'),
+  }));
+  s.market.news = NEWS[market.news] ? market.news : null;
+  if (raw.deal !== null) {
+    const deal = object(raw.deal, 'deal');
+    s.deal = {
+      goal: number(deal.goal, 'goal'), money: number(deal.money, 'money'),
+      from: number(deal.from, 'from'), left: number(deal.left, 'left'),
+    };
+  }
   s.nextBurstIn = number(raw.nextBurstIn, 'nextBurstIn');
   const stats = object(raw.stats, 'stats');
   for (const key of Object.keys(s.stats)) s.stats[key] = number(stats[key], key);

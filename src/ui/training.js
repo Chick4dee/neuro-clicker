@@ -113,7 +113,7 @@ export function createTrainingView({ rng, onFinish }) {
     cancelAnimationFrame(frameId);
     session = null;
     panel.hidden = true;
-    document.body.classList.remove('training');
+    document.body.classList.remove('is-training');
   }
 
   slider.addEventListener('input', () => {
@@ -146,7 +146,7 @@ export function createTrainingView({ rng, onFinish }) {
       setText($('training-title'), `Обучается: ${EPOCHS[epoch].name}`);
       stop.textContent = 'Остановить обучение';
       panel.hidden = false;
-      document.body.classList.add('training');
+      document.body.classList.add('is-training');
       describe();
       draw();
       panel.scrollIntoView({ block: 'nearest' });

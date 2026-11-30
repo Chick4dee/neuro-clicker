@@ -24,6 +24,10 @@ import { answerCard, LABELS } from './core/labeling.js';
 import { chooseIncident } from './core/incidents.js';
 import { compete } from './core/arena.js';
 import { reply } from './core/chat.js';
+import { buyItem, cleanData, setShare } from './core/business.js';
+import { sellData } from './core/market.js';
+import { acceptOffer, declineOffer } from './core/investors.js';
+import { createEconomy } from './ui/economy.js';
 import { floatText, toast } from './ui/effects.js';
 import {
   confirmPrestige, initDialogs, showAchievements, showBlocking, showMessage, showOffline,
@@ -142,8 +146,27 @@ const training = createTrainingView({
   },
 });
 
+const economy = createEconomy({
+  getState: () => state,
+  onShare: (share) => {
+    if (frozen) return;
+    advance();
+    setShare(state, share);
+    save();
+    render();
+  },
+  onSell: (fraction) => {
+    let money = 0;
+    act(() => (money = sellData(state, fraction)), 'buy');
+    if (money) toast('Данные проданы', `+${formatNumber(money)} ₽`);
+  },
+  onBuyItem: (id) => act(() => buyItem(state, id), 'buy'),
+  onClean: () => act(() => cleanData(state), 'achievement'),
+});
 const views = createViews({
   getState: () => state,
+  // Вкладку только что открыли: заполняем сразу, не дожидаясь следующего кадра.
+  onShow: () => economy(),
   onSay: (text) => {
     if (frozen) return null;
     const answer = reply(state, text, rng);
@@ -166,6 +189,10 @@ const popup = createPopup({
     if (result.correct) toast('Верно', `+${formatNumber(result.reward)} данных, серия ${result.streak}`);
     else toast('Мимо', `Это был ${LABELS[result.answer]}. Серия обнулилась.`);
   },
+  onOffer: (accept) => {
+    const done = act(() => (accept ? acceptOffer : declineOffer)(state, rng), 'train');
+    if (done && accept) toast('Договорились', state.deal ? 'Задача пошла. Следите на вкладке «Биржа».' : 'Деньги на счёте.');
+  },
   onChoose: (index) => {
     let result = null;
     act(() => (result = chooseIncident(state, index, rng)), 'train');
@@ -178,6 +205,7 @@ const popup = createPopup({
 
 function render() {
   views.update();
+  economy();
   popup();
   document.body.classList.toggle('still', !motion());
   network.setEpoch(state.epoch);
@@ -218,7 +246,10 @@ function advance() {
     if (report) showOffline(report);
   } else {
     const events = tick(state, dt, rng, { hold: training.active || $('dialog').open });
-    if (events.cardSpawned || events.incidentSpawned) play('achievement');
+    if (events.cardSpawned || events.incidentSpawned || events.offerSpawned) play('achievement');
+    if (events.news) toast('Новости биржи', events.news.text);
+    if (events.deal === 'won') toast('Сделка выполнена', 'Рубли получены, доход временно выше.');
+    if (events.deal === 'lost') toast('Сделка провалена', 'Доход временно ниже.');
   }
 }
 

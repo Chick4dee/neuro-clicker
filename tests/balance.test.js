@@ -57,3 +57,23 @@ for (const [name, options] of [
     between(log.longestGap, 0, 180, 'пауза без покупок, с');
   });
 }
+
+test('005 SC-001: без экономики темп в пределах (обычный и неторопливый)', () => {
+  for (const options of [{ spec: null, skills: false }, { spec: null, skills: false, cps: 2 }]) {
+    const { log } = playBot(options);
+    between(minutes(log.agi), 90, 420, 'AGI, мин');
+    between(log.longestGap, 0, 180, 'SC-003 пауза без покупок, с');
+  }
+});
+
+for (const [name, options] of [
+  ['предприниматель', { trader: true, engaged: true }],
+  ['сильнейший предприниматель', { trader: true, engaged: true, quality: 1, spec: 'vision', cps: 8, incidentChoice: 1 }],
+  ['неторопливый предприниматель', { trader: true, spec: null, skills: false, cps: 2 }],
+]) {
+  test(`005 SC-002: темп с экономикой (${name})`, () => {
+    const { log } = playBot(options);
+    between(minutes(log.agi), 50, 420, 'AGI, мин');
+    between(log.longestGap, 0, 180, 'пауза без покупок, с');
+  });
+}

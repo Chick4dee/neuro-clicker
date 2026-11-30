@@ -2,6 +2,9 @@ import { BURST, GENERATORS } from './config.js';
 import { LABELING } from './labeling.js';
 import { INCIDENTS_RULES } from './incidents.js';
 import { emptyCharacter } from './story.js';
+import { emptyItems } from './business.js';
+import { createMarket } from './market.js';
+import { INVESTORS } from './investors.js';
 
 /** @typedef {ReturnType<typeof createState>} GameState */
 
@@ -27,7 +30,20 @@ export function createState(rng) {
     buffs: /** @type {{kind: 'prod'|'click', mult: number, remaining: number}[]} */ ([]),
     burst: /** @type {null | {remaining: number, x: number, y: number}} */ (null),
     nextBurstIn: nextBurstDelay(rng),
-    stats: { clicks: 0, playTime: 0, prestiges: 0, bursts: 0, incidents: 0, contests: 0, chats: 0 },
+    stats: {
+      clicks: 0, playTime: 0, prestiges: 0, bursts: 0, incidents: 0, contests: 0, chats: 0,
+      moneyEarned: 0, sales: 0, deals: 0,
+    },
+    money: 0,
+    /** Доля мощностей, отданная клиентам. */
+    share: 0,
+    items: emptyItems(),
+    dirt: 0,
+    market: createMarket(),
+    /** Предложение на экране не сохраняется. */
+    offer: /** @type {any} */ (null),
+    nextOfferIn: INVESTORS.firstDelay,
+    deal: /** @type {null | {goal: number, money: number, from: number, left: number}} */ (null),
     labeling: { streak: 0, best: 0, correct: 0, poison: 0 },
     /** Карточка и выходка на экране не сохраняются. */
     card: /** @type {null | {options: string[], answer: string, remaining: number}} */ (null),
